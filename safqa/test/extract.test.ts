@@ -53,3 +53,18 @@ describe('matching', () => {
     expect(matchKey({ title: 'x', gtin: '6941812700000' })).toMatch(/^g:/);
   });
 });
+
+describe('quick-win store shapes (2026-12-01 probes)', () => {
+  it('reads Egyptlaptop (CS-Cart): full-IRI @type, bare availability word, brand object', () => {
+    const html = `<script type="application/ld+json">{"@context":"https://schema.org/","@type":"https://schema.org/Product","name":"HP Pavilion X360 14-DY0017NE","sku":"9-5-2022-AA","brand":{"@type":"Brand","name":"HP"},"image":["https://egyptlaptop.com/images/detailed/65/HP.webp"],"offers":[{"@type":"https://schema.org/Offer","availability":"OutOfStock","price":17499,"priceCurrency":"EGP"}]}</script>
+      <script type="application/ld+json">{"@type":"https://schema.org/BreadcrumbList","itemListElement":[{"name":"Home"},{"name":"Laptops"},{"name":"HP Pavilion"}]}</script>`;
+    const { item } = extract(html, 'https://egyptlaptop.com/laptops/hp-pavilion-x360');
+    expect(item).toMatchObject({ brand: 'HP', price: 17499, currency: 'EGP', inStock: false, crumbs: ['Laptops'] });
+  });
+  it('reads Raneen: Product with offers[] and mpn, next to Organization/WebSite blocks', () => {
+    const html = `<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","url":"https://www.raneen.com/ar/","name":"Raneen"}</script>
+      <script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"شنطة كتف ضد السرقة","image":"https://www.raneen.com/media/catalog/product/1/2/12.jpg?optimize=high","offers":[{"@type":"Offer","priceCurrency":"EGP","price":459,"availability":"https://schema.org/InStock","mpn":"B0B9ZSX56W"}],"mpn":"B0B9ZSX56W"}</script>`;
+    const { item } = extract(html, 'https://www.raneen.com/ar/b0b9zsx56w');
+    expect(item).toMatchObject({ price: 459, currency: 'EGP', inStock: true, mpn: 'B0B9ZSX56W' });
+  });
+});

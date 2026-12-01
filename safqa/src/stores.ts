@@ -31,6 +31,14 @@ export const STORES: Store[] = [
   // Homzmart sitemap is small (274 URLs, mostly categories + some /p/ products with full JSON-LD EGP).
   // A polite category crawl would widen coverage later; not built yet — sitemap only for now.
   { id: 'homzmart', base: 'https://homzmart.com', kind: 'sitemap', sitemaps: ['https://homzmart.com/sitemap.xml'], product: /\/p\/[^/]+$/, maxPages: 100 },
+  // Quick wins (SafqaBot probe + manual robots/JSON-LD check, 2026-12-01). Both publish schema.org Product + Offer.
+  // Egyptlaptop (CS-Cart): robots allows products; its JSON-LD uses full-IRI types ("https://schema.org/Product"),
+  // which the extractor now understands. products1.xml is a products-only sitemap; ?variation_id= duplicates are skipped.
+  { id: 'egyptlaptop', base: 'https://egyptlaptop.com', kind: 'sitemap', sitemaps: ['https://egyptlaptop.com/products1.xml'], product: /^https:\/\/egyptlaptop\.com\/[^?#]+$/, maxPages: 300 },
+  // Raneen: robots declares Crawl-Delay 10 (honoured by loadRobots → setHostDelay) and a Content-Signal allowing
+  // search/ai-input. Product pages are ~1.2 MB each and 10 s apart, so the per-run cap is small; product slugs are
+  // single-segment /ar/<slug> (model code with a digit, or a long name) — categories are mostly short word slugs.
+  { id: 'raneen', base: 'https://www.raneen.com', kind: 'sitemap', sitemaps: ['https://www.raneen.com/media/sitemap/sitemap_ar-2-1.xml', 'https://www.raneen.com/media/sitemap/sitemap_ar-2-2.xml'], product: /\/ar\/(?:[a-z0-9-]*\d[a-z0-9-]*|[a-z0-9]+(?:-[a-z0-9]+){3,})$/, maxPages: 60 },
   // iMedia: sitemap only. Its Store API / products.json answer 403 (Imunify360) — never used.
   { id: 'imedia', base: 'https://www.imediastores.com', kind: 'sitemap', sitemaps: ['https://www.imediastores.com/product-sitemap.xml', ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((n) => `https://www.imediastores.com/product-sitemap${n}.xml`)], product: /\/product\/[^/]+\/$/, maxPages: 300 },
   { id: 'kenzz', base: 'https://kenzz.com', kind: 'sitemap', sitemaps: ['https://kenzz.com/sitemap.xml'], product: /\/en\/product\/[^/]+\/[^/]+$/, maxPages: 300 },

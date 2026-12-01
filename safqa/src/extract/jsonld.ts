@@ -8,7 +8,10 @@ export interface Item { url: string; title: string; brand: string | null; price:
 
 const num = parsePrice; // Arabic-Indic digits (٠١٢٣) convert before parsing — the old strip silently dropped them
 function flat(x: any): any[] { if (!x) return []; if (Array.isArray(x)) return x.flatMap(flat); if (x['@graph']) return flat(x['@graph']); return [x, ...(x.hasVariant ? flat(x.hasVariant) : [])]; }
-const isType = (o: any, t: string) => [].concat(o?.['@type'] ?? []).some((x: string) => String(x).toLowerCase() === t.toLowerCase());
+// @type may be a bare name, an array, or a full IRI ("https://schema.org/Product" — Egyptlaptop/CS-Cart,
+// "schema:Product"): compare the local name only, so such stores' structured data is not silently dropped.
+const typeName = (x: unknown) => String(x).split(/[/#:]/).pop()!.trim().toLowerCase();
+const isType = (o: any, t: string) => [].concat(o?.['@type'] ?? []).some((x) => typeName(x) === t.toLowerCase());
 
 /** Only absolute http(s) image URLs survive; anything else (an ImageObject without url — IKEA's
  *  shape — the literal string "undefined", junk) becomes null instead of failing the whole item
