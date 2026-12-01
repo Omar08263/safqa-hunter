@@ -68,3 +68,15 @@ describe('quick-win store shapes (2026-12-01 probes)', () => {
     expect(item).toMatchObject({ price: 459, currency: 'EGP', inStock: true, mpn: 'B0B9ZSX56W' });
   });
 });
+
+import { markdownProposal } from '../src/extract/readability.ts';
+describe('mdream markdown layer (cheapest price-line miner)', () => {
+  const page = '<html><head><title>x</title></head><body><nav>Menu</nav><main><h1>Kenwood Kettle 1.7L</h1><div class="p"><span>EGP 1,250</span> <del>EGP 1,500</del></div><script>var junk=1</script><p>Free delivery</p></main></body></html>';
+  it('turns a page into compact markdown, proposes price lines and a title, and never throws', () => {
+    const p = markdownProposal(page, 'https://store.example/p/1');
+    expect(p).not.toBeNull();
+    expect(p!.title).toContain('Kenwood'); expect(p!.markdown).not.toContain('junk');
+    expect(p!.candidates[0]).toMatchObject({ cls: 'markdown' }); expect(p!.candidates.map((c) => c.text).join(' ')).toContain('1,250');
+    expect(markdownProposal('', 'https://x.example/')).toBeNull();
+  });
+});
