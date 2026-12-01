@@ -258,8 +258,8 @@ export async function hunt(o: { stores?: string[]; kinds?: string[]; max?: numbe
   const room = budget ? budget.bgCap - budget.used : Infinity;
   const tight = !o.dry && room < TIGHT_ROOM; // tight budget: no plan reads, no report writes
   if (!o.dry && (!budget || budget.exhausted || room < (o.minRoom ?? MIN_ROOM))) {
-    const r = { at: new Date().toISOString(), status: 'skipped', reason: budget?.exhausted ? 'D1 daily write limit exhausted; waiting for 00:00 UTC reset' : `write budget too low (${budget?.used ?? '?'} / ${budget?.bgCap ?? '?'})` };
-    plog.warn({ run: r }, 'hunt skipped'); console.log(JSON.stringify(r)); if (!budget?.exhausted) await report(r); return r;
+    const r = { at: new Date().toISOString(), status: 'skipped', reason: !budget ? 'Safqa API budget endpoint failed (API down or D1 daily quota exhausted); nothing was hunted' : budget.exhausted ? 'D1 daily quota exhausted; waiting for 00:00 UTC reset' : `write budget too low (${budget.used} / ${budget.bgCap})` };
+    plog.warn({ run: r }, 'hunt skipped'); console.log(JSON.stringify(r)); if (budget && !budget.exhausted) await report(r); return r;
   }
   // Stores are different hosts, so they hunt in parallel: the per-host delay still applies to every host,
   // and the shared D1 write budget is enforced server-side per batch (each sink stops on its budget flag).
