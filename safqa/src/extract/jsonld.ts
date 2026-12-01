@@ -32,15 +32,17 @@ function pickImage(image: unknown, pageUrl: string, og: string | null): string |
   return validImageUrl(og, pageUrl);
 }
 
-export function extract(html: string, url: string): { item: Item | null; candidates: { cls: string; text: string }[]; pageTitle: string } {
+export type Layer = 'jsonld' | 'microdata' | 'opengraph';
+export function extract(html: string, url: string): { item: Item | null; candidates: { cls: string; text: string }[]; pageTitle: string; layer: Layer | null } {
   const $ = load(html);
   const nodes: any[] = [];
   $('script[type="application/ld+json"]').each((_, el) => { try { nodes.push(...flat(JSON.parse($(el).text().trim()))); } catch { /* skip broken block */ } });
   const crumbs = nodes.filter((n) => isType(n, 'BreadcrumbList')).flatMap((b) => (b.itemListElement ?? []).map((e: any) => String(e.name ?? e.item?.name ?? ''))).filter(Boolean).slice(1, -1);
   const prod = nodes.find((n) => isType(n, 'Product') && n.offers) ?? nodes.find((n) => isType(n, 'Product'));
   const meta = (p: string) => $(`meta[property="${p}"],meta[name="${p}"]`).attr('content') ?? null;
-  let item: Item | null = null;
+  let item: Item | null = null; let layer: Layer | null = null;
   if (prod) {
+    layer = 'jsonld';
     const offers = flat(prod.offers);
     const o = offers.find((x) => num(x.price ?? x.lowPrice)) ?? offers[0] ?? {};
     const price = num(o.price ?? o.lowPrice);
@@ -53,6 +55,7 @@ export function extract(html: string, url: string): { item: Item | null; candida
     };
   } else if ($('[itemscope][itemtype*="Product" i]').length) {
     // Microdata layer: many stores publish schema.org Product as itemscope/itemprop instead of JSON-LD.
+    layer = 'microdata';
     const scope = $('[itemscope][itemtype*="Product" i]').first();
     const prop = (p: string) => { const el = scope.find(`[itemprop="${p}"]`).first(); return (el.attr('content') ?? el.attr('href') ?? el.attr('src') ?? el.text()).trim(); };
     const price = num(prop('price'));
@@ -64,10 +67,12 @@ export function extract(html: string, url: string): { item: Item | null; candida
     };
   }
   if (!item && (meta('product:price:amount') || meta('og:price:amount'))) {
+    layer = 'opengraph';
     item = { url, title: meta('og:title') ?? $('title').text().trim(), brand: meta('product:brand'), price: num(meta('product:price:amount') ?? meta('og:price:amount')), listPrice: null, currency: meta('product:price:currency') ?? 'EGP', inStock: !/oos|out of stock/i.test(meta('product:availability') ?? ''), image: validImageUrl(meta('og:image'), url), gtin: null, mpn: null, crumbs };
   }
   // Price-like text candidates for the AI self-healing fallback (only used when structured data has no price).
   const candidates: { cls: string; text: string }[] = [];
   if (!item?.price) $('[class*="price" i],[id*="price" i],[itemprop="price"]').slice(0, 30).each((_, el) => { const t = $(el).text().replace(/\s+/g, ' ').trim(); if (/\d/.test(t) && t.length < 80) candidates.push({ cls: ($(el).attr('class') ?? $(el).attr('id') ?? 'itemprop').slice(0, 100), text: t }); });
-  return { item, candidates, pageTitle: (meta('og:title') ?? $('title').text()).trim() };
+  if (!item) layer = null;
+  return { item, candidates, pageTitle: (meta('og:title') ?? $('title').text()).trim(), layer };
 }

@@ -11,6 +11,8 @@ export interface UrlState {
   first: number; last?: number; hash?: string; fails?: number; etag?: string; lastModified?: string;
   /** When this URL's item was last SENT to the API (drives the unchanged-refresh window). */
   sentAt?: number;
+  /** Last SENT price / stock — the snapshot src/watch.ts compares against to emit price-move and restock events. */
+  price?: number; inStock?: boolean;
   /** How many times the sent fingerprint actually changed (drives A/B/C/D scheduling tiers). */
   changes?: number;
   /** Outcome of the last scrape attempt, kept separate from `hash` so a failure never
@@ -18,7 +20,7 @@ export interface UrlState {
   scrapeStatus?: 'ok' | 'failed' | 'unchanged';
 }
 export interface SitemapCacheEntry { etag?: string; entries: { loc: string; lastmod?: string; alternates: Record<string, string> }[] }
-export interface State { urls: Record<string, Record<string, UrlState>>; etags: Record<string, string>; refusedUntil: Record<string, number>; refusals: Record<string, number>; sitemapCache: Record<string, SitemapCacheEntry> }
+export interface State { urls: Record<string, Record<string, UrlState>>; etags: Record<string, string>; refusedUntil: Record<string, number>; refusals: Record<string, number>; ucp?: Record<string, { at: number; info: import('./ucp.ts').UcpInfo }>; sitemapCache: Record<string, SitemapCacheEntry> }
 const FILE = process.env.SAFQA_STATE ?? 'state/state.json';
 export function loadState(): State {
   try {
@@ -29,7 +31,7 @@ export function loadState(): State {
     // if it refuses again, the graduated ladder applies from there.
     const cap = Date.now() + 3600_000;
     for (const k of Object.keys(refusedUntil)) if (!(k in refusals) && refusedUntil[k]! > cap) refusedUntil[k] = cap;
-    return { urls: s.urls ?? {}, etags: s.etags ?? {}, refusedUntil, refusals, sitemapCache: s.sitemapCache ?? {} };
+    return { urls: s.urls ?? {}, etags: s.etags ?? {}, refusedUntil, refusals, ucp: s.ucp ?? {}, sitemapCache: s.sitemapCache ?? {} };
   }
   catch { return { urls: {}, etags: {}, refusedUntil: {}, refusals: {}, sitemapCache: {} }; }
 }
@@ -48,6 +50,8 @@ export async function saveState(s: State): Promise<void> {
   write(JSON.stringify(s.refusedUntil));
   write(',"refusals":');
   write(JSON.stringify(s.refusals));
+  write(',"ucp":');
+  write(JSON.stringify(s.ucp ?? {}));
   write(',"sitemapCache":{');
   let first = true;
   for (const [k, v] of Object.entries(s.sitemapCache)) {

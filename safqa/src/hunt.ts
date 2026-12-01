@@ -5,7 +5,7 @@
 // Sitemaps and product pages use conditional requests (ETag/Last-Modified): unchanged pages cost no body,
 // no parse and no writes. Stores run in parallel (different hosts; the per-host delay still applies).
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { BasicCrawler, Configuration, log, RequestQueue } from 'crawlee';
 import { cooldownMs, HEAL_CAP, MIN_ROOM, REFUSAL_STATUSES, ROBOTS_FALLBACK_MAX_FILES, ROBOTS_FALLBACK_MAX_URLS, THROTTLE_STATUSES, TIGHT_ROOM, UNCHANGED_WINDOW_MS } from './config.ts';
 import { browserFetch, closeBrowser } from './browser.ts';
@@ -25,6 +25,8 @@ import { HealLlmBudget, HealLlmSession, healLlmMode, type HealLlmSummary } from 
 import { parsePrice } from './text.ts';
 import { log as plog, storeLog } from './log.ts';
 import { STORES, type Store } from './stores.ts';
+import { classifyChange, countEvents, significant, type ChangeEvent, type EventCounts } from './watch.ts';
+import { discoverUcp, type UcpInfo } from './ucp.ts';
 
 Configuration.getGlobalConfig().set('persistStorage', false);
 
@@ -45,7 +47,8 @@ export function limitSitemapList(list: string[], maxFiles?: number): string[] {
 const H = 3600_000;
 const itemHash = (it: Item) => createHash('sha1').update([it.title, it.price, it.listPrice, it.inStock].join('|')).digest('hex').slice(0, 16);
 
-export interface StoreRun { store: string; status: string; candidates: number; queued: number; fetched: number; extracted: number; healed: number; unchanged: number; invalid?: number; anomalies?: number; sink?: Sink['stats']; groups?: number; ms: number; note?: string; llmHeal?: HealLlmSummary }
+const sumCounts = (xs: (Record<string, number | undefined> | undefined)[]) => xs.reduce<Record<string, number>>((a, x) => { for (const [k, v] of Object.entries(x ?? {})) a[k] = (a[k] ?? 0) + (v ?? 0); return a; }, {});
+export interface StoreRun { store: string; status: string; candidates: number; queued: number; fetched: number; extracted: number; healed: number; unchanged: number; invalid?: number; layers?: Record<string, number>; events?: EventCounts; ucp?: UcpInfo; anomalies?: number; sink?: Sink['stats']; groups?: number; ms: number; note?: string; llmHeal?: HealLlmSummary }
 
 export async function huntStore(s: Store, st: State, o: { max?: number; dry: boolean; tight?: boolean; llmBudget?: HealLlmBudget }): Promise<StoreRun> {
   const t0 = Date.now();
@@ -53,7 +56,9 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
   const slog = storeLog(s.id);
   // LLM heal layer (off by default): per-store session, shared per-run call budget (≤30).
   const llmSession = healLlmMode() !== 'off' ? new HealLlmSession(s.id, { budget: o.llmBudget }) : null;
-  const done = (status: string, note?: string) => { const r = { ...run, status, note, ms: Date.now() - t0, ...(llmSession ? { llmHeal: llmSession.summary() } : {}) }; slog.info({ run: r }, 'store run finished'); return r; };
+  const layers: Record<string, number> = {}; const events: EventCounts = {}; const evLog: string[] = [];
+  const flushWatch = () => { if (evLog.length) { try { mkdirSync('out', { recursive: true }); appendFileSync('out/events.jsonl', evLog.join('\n') + '\n'); } catch { /* artifact is best-effort */ } evLog.length = 0; } };
+  const done = (status: string, note?: string) => { flushWatch(); const r = { ...run, status, note, ms: Date.now() - t0, ...(Object.keys(layers).length ? { layers: layers } : {}), ...(Object.keys(events).length ? { events: events } : {}), ...(llmSession ? { llmHeal: llmSession.summary() } : {}) }; slog.info({ run: r }, 'store run finished'); return r; };
   // Graduated escalation: a refusal is never final — re-test after 1 h, then 3/6/12/24 h if it repeats;
   // any successful fetch resets the ladder. Throttles (429/503) use the server's Retry-After when given.
   const noteRefusal = (ms?: number) => { const n = (st.refusals[s.id] ?? 0) + 1; st.refusals[s.id] = n; st.refusedUntil[s.id] = Date.now() + (ms ?? cooldownMs(n)); };
@@ -61,11 +66,12 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
   if ((st.refusedUntil[s.id] ?? 0) > Date.now()) return done('paused', 'store refused us recently; cooling down (graduated)');
   const robots = await loadRobots(s.base);
   if (robots.refused) { noteRefusal(); return done('refused', 'robots.txt answered 401/403'); }
+  run.ucp = await discoverUcp(s.base, robots, st, s.id); // merchant agent-interface signal (1 polite GET/day/store); never used to bulk-read catalogs
   const sink = new Sink(s.id, o.dry);
   const seen = (st.urls[s.id] ??= {});
   const keys = new Set<string>();
   const priced: { key: string; price: number }[] = [];
-  const accept = async (raw: Item, validators?: { etag?: string; lastModified?: string }) => {
+  const accept = async (raw: Item, validators?: { etag?: string; lastModified?: string }, layer = 'feed') => {
     run.extracted++;
     const prev = seen[raw.url];
     const checked = checkItem(raw); // Zod gate: price>0, EGP, valid URL, non-empty title — before anything reaches D1
@@ -75,6 +81,7 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
       return true;
     }
     const it = checked.item;
+    layers[layer] = (layers[layer] ?? 0) + 1; // which (cheapest-first) stage produced a validated item
     if (!plausibleEgp(it.price)) { // NaN/0/placeholder/absurd price: never sent; back the URL off like a failure
       // scrapeStatus records the failure WITHOUT touching hash/sentAt: the last known-good value stays authoritative.
       seen[it.url] = { ...(prev ?? { first: Date.now() }), last: Date.now(), fails: (prev?.fails ?? 0) + 1, scrapeStatus: 'failed' };
@@ -89,8 +96,12 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
     // window since its last SEND has elapsed (legacy rows without sentAt fall back to last fetch).
     const lastSent = prev?.sentAt ?? prev?.last;
     if (prev?.hash === h && lastSent && Date.now() - lastSent < UNCHANGED_WINDOW_MS) { seen[it.url] = { ...prev, last: Date.now(), scrapeStatus: 'unchanged', ...keepValidators }; run.unchanged++; return true; } // unchanged: costs no writes
+    // changedetection-style events from the previous snapshot (price move / restock / sold out). Items first seen before
+    // snapshots existed (hash but no price) only establish the baseline — no false 'new' flood.
+    const evs: ChangeEvent[] = !prev ? [{ kind: 'new', to: it.price ?? undefined }] : prev.price == null ? [] : classifyChange(prev, it).filter(significant);
+    if (evs.length) { countEvents(events, evs); if (evLog.length < 500) for (const e of evs.filter((x) => x.kind !== 'new')) evLog.push(JSON.stringify({ at: new Date().toISOString(), store: s.id, url: it.url, title: it.title.slice(0, 80), ...e })); }
     const ok = await sink.add(it);
-    seen[it.url] = { ...(prev ?? { first: Date.now() }), last: Date.now(), hash: h, fails: 0, sentAt: Date.now(), changes: (prev?.changes ?? 0) + (prev?.hash && prev.hash !== h ? 1 : 0), scrapeStatus: 'ok', ...keepValidators };
+    seen[it.url] = { ...(prev ?? { first: Date.now() }), last: Date.now(), hash: h, fails: 0, sentAt: Date.now(), price: it.price ?? undefined, inStock: it.inStock, changes: (prev?.changes ?? 0) + (prev?.hash && prev.hash !== h ? 1 : 0), scrapeStatus: 'ok', ...keepValidators };
     return ok;
   };
 
@@ -186,13 +197,14 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
       if (!firstHtml) firstHtml = html;
       if (looksLikeChallenge(html)) { refused = 'challenge page (we never solve captchas)'; await crawler.autoscaledPool?.abort(); return; }
       const validators = { etag: r.headers.get('etag') ?? undefined, lastModified: r.headers.get('last-modified') ?? undefined };
-      let { item, candidates, pageTitle } = extract(html, request.url);
+      let { item, candidates, pageTitle, layer } = extract(html, request.url);
+      let stage: string = layer ?? 'unknown';
       if (!item && !candidates.length && browserBudget > 0 && Date.now() < browserDeadline) {
         // Public page answered 200 but carries no structured price and no price-like text:
         // it may render prices with JS. One browser-grade render (honest UA, same delay) — never for refusals.
         browserBudget--;
         const rendered = await browserFetch(request.url);
-        if (rendered && !looksLikeChallenge(rendered)) ({ item, candidates, pageTitle } = extract(rendered, request.url));
+        if (rendered && !looksLikeChallenge(rendered)) { ({ item, candidates, pageTitle, layer } = extract(rendered, request.url)); stage = item ? `browser-${layer}` : stage; }
       }
       let it = item;
       // Fifth layer (proposal-only): Readability mines the main text for price-like lines when
@@ -210,8 +222,8 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
         if (!r) throw new Error('heal returned nothing');
         return r;
       });
-      if (it && !it.price && candidates.length && run.healed < HEAL_CAP) { const ai = await tryHeal(it.title); if (ai?.price && plausibleEgp(ai.price)) { it = { ...it, price: ai.price }; run.healed++; } }
-      if (!it && candidates.length && pageTitle && run.healed < HEAL_CAP) { const ai = await tryHeal(pageTitle); if (ai?.price && plausibleEgp(ai.price)) { it = { url: request.url, title: pageTitle, brand: null, price: ai.price, listPrice: null, currency: 'EGP', inStock: true, image: null, gtin: null, mpn: null, crumbs: [] }; run.healed++; } }
+      if (it && !it.price && candidates.length && run.healed < HEAL_CAP) { const ai = await tryHeal(it.title); if (ai?.price && plausibleEgp(ai.price)) { it = { ...it, price: ai.price }; run.healed++; stage = 'ai-heal'; } }
+      if (!it && candidates.length && pageTitle && run.healed < HEAL_CAP) { const ai = await tryHeal(pageTitle); if (ai?.price && plausibleEgp(ai.price)) { it = { url: request.url, title: pageTitle, brand: null, price: ai.price, listPrice: null, currency: 'EGP', inStock: true, image: null, gtin: null, mpn: null, crumbs: [] }; run.healed++; stage = 'ai-heal'; } }
       // Sixth layer (LLM, off by default, shadow-first): only after every deterministic layer
       // failed. The model proposes a selector; code reads + validates the price (5 checks).
       // Shadow mode only records into health/logs; adoption needs proven selector + adopt flag.
@@ -222,11 +234,11 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
           if (r) {
             if (it) it = { ...it, price: r.price };
             else if (pageTitle) it = { url: request.url, title: pageTitle, brand: null, price: r.price, listPrice: null, currency: 'EGP', inStock: true, image: null, gtin: null, mpn: null, crumbs: [] };
-            if (it) run.healed++;
+            if (it) { run.healed++; stage = 'llm-selector'; }
           }
         } catch { /* LLM heal must never break a hunt */ }
       }
-      if (it?.title && it.price) { if (!(await accept(it, validators))) await crawler.autoscaledPool?.abort(); }
+      if (it?.title && it.price) { if (!(await accept(it, validators, stage))) await crawler.autoscaledPool?.abort(); }
       else { const p = seen[request.url]; seen[request.url] = { ...(p ?? { first: Date.now() }), last: Date.now(), fails: (p?.fails ?? 0) + 1 }; }
     },
     failedRequestHandler({ request }) { const p = seen[request.url]; seen[request.url] = { ...(p ?? { first: Date.now() }), last: Date.now(), fails: (p?.fails ?? 0) + 1 }; },
@@ -274,7 +286,7 @@ export async function hunt(o: { stores?: string[]; kinds?: string[]; max?: numbe
   await saveState(st);
   for (const r of runs) console.log(JSON.stringify(r));
   plog.info({ stores: runs.length, fetched: runs.reduce((a, r) => a + r.fetched, 0), sent: runs.reduce((a, r) => a + (r.sink?.sent ?? 0), 0), unchanged: runs.reduce((a, r) => a + r.unchanged, 0) }, 'hunt finished');
-  const summary = { at: new Date().toISOString(), dry: o.dry, stores: runs, totals: { fetched: runs.reduce((a, r) => a + r.fetched, 0), sent: runs.reduce((a, r) => a + (r.sink?.sent ?? 0), 0), created: runs.reduce((a, r) => a + (r.sink?.created ?? 0), 0) }, budgetAfter: o.dry ? null : await getBudget() };
+  const summary = { at: new Date().toISOString(), dry: o.dry, stores: runs, totals: { fetched: runs.reduce((a, r) => a + r.fetched, 0), sent: runs.reduce((a, r) => a + (r.sink?.sent ?? 0), 0), created: runs.reduce((a, r) => a + (r.sink?.created ?? 0), 0), layers: sumCounts(runs.map((r) => r.layers)), events: sumCounts(runs.map((r) => r.events)), ucpAdvertised: runs.filter((r) => r.ucp?.advertised).map((r) => r.store) }, budgetAfter: o.dry ? null : await getBudget() };
   mkdirSync('out', { recursive: true }); writeFileSync('out/health.json', JSON.stringify(summary, null, 2));
   if (!o.dry && !tight) await report({ status: 'done', ...summary, stores: runs.map((r) => `${r.store}:${r.status}:${r.fetched}/${r.queued}${r.sink ? `→${r.sink.created}+${r.sink.merged}` : ''}${r.note ? ` (${r.note})` : ''}`) });
   return summary;
