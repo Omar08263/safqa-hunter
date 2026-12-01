@@ -20,4 +20,5 @@ jobs:
           [ "$OPEN" != "0" ] && { echo "sync PR already open"; exit 0; }
           gh pr create -R "$REPO" --base safqa --head apify:master \
             --title "chore: sync upstream Crawlee ($AHEAD commits)" \
-            --body "Automated weekly sync from apify/crawlee master. Review the upstream changelog, check safqa-ci, then merge. Our code lives in \`safqa/\` and \`.github/workflows/safqa-*.yml\`, so conflicts are rare."
+            --body "Automated weekly sync from apify/crawlee master. Review the upstream changelog, check safqa-ci, then merge. Our code lives in \`safqa/\` and \`.github/workflows/safqa-*.yml\`, so conflicts are rare." \
+            || echo "::warning::upstream has $AHEAD new commits, but this repo does not allow Actions to open PRs (Settings → Actions → General → Allow GitHub Actions to create pull requests). Open the sync PR by hand: https://github.com/$REPO/compare/safqa...apify:master"
