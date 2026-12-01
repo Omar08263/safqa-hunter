@@ -67,12 +67,14 @@ export async function runMatch(opts: {
   dir: string;
   outDir?: string;
   embed: Embedder;
+  /** Optional second-stage embedder for grey pairs only (BGE-M3). */
+  rerank?: Embedder;
   vecPath?: string;
 }): Promise<RunMatchResult> {
   const outDir = opts.outDir ?? opts.dir;
   mkdirSync(outDir, { recursive: true });
   const products = readProducts(opts.dir);
-  const { pairs, clusters, stats } = await matchProducts(products, opts.embed);
+  const { pairs, clusters, stats } = await matchProducts(products, opts.embed, opts.rerank ? { rerank: { embed: opts.rerank } } : {});
   const kept = pairs.filter((p) => p.decision !== 'different');
   writeFileSync(join(outDir, 'matches.jsonl'), kept.map((p) => JSON.stringify(p)).join('\n') + (kept.length ? '\n' : ''));
   writeFileSync(join(outDir, 'clusters.json'), JSON.stringify(clusters, null, 2));

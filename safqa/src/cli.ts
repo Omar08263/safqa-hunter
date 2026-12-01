@@ -3,7 +3,7 @@
 //   tsx src/cli.ts hunt [--stores btech,2b] [--max 500] [--dry]
 //   tsx src/cli.ts probe https://store.example     store-adapter generator (robots, feeds, sitemap, JSON-LD)
 //   tsx src/cli.ts budget                           today's D1 write budget as the Safqa API sees it
-//   tsx src/cli.ts match [--model id] [--embedder fake] [--in out]   cross-store matching over hunt JSONL
+//   tsx src/cli.ts match [--model id] [--embedder fake] [--rerank bgem3|fake] [--in out]   cross-store matching over hunt JSONL
 import { STOP_STATUSES, TOKEN, UA } from './config.ts';
 import { streamSitemap } from './adapters/sitemap.ts';
 import { extract } from './extract/jsonld.ts';
@@ -58,7 +58,10 @@ else if (cmd === 'match') {
   const embed = opt('embedder') === 'fake'
     ? fakeEmbedder
     : await loadEmbedder((opt('model') as ModelId | undefined) ?? undefined, process.env.SAFQA_MODEL_CACHE ?? '.model-cache');
-  const r = await runMatch({ dir, embed, vecPath: `${dir}/vecindex.db` });
+  // --rerank bgem3: grey pairs only get a second opinion from BGE-M3 (uint8 ONNX); --rerank fake is for tests/dry runs.
+  const rr = opt('rerank');
+  const rerank = rr === 'fake' ? fakeEmbedder : rr ? await loadEmbedder(rr as ModelId, process.env.SAFQA_MODEL_CACHE ?? '.model-cache') : undefined;
+  const r = await runMatch({ dir, embed, rerank, vecPath: `${dir}/vecindex.db` });
   console.log(JSON.stringify({ products: r.products, keptPairs: r.pairs.length, clusters: r.clusters.length, vecIndexed: r.vecIndexed, stats: r.stats }));
 }
-else console.log('usage: hunt [--stores a,b] [--kinds shopify,woocommerce] [--max N] [--dry] | probe <url> | budget | match [--model id] [--embedder fake] [--in out]');
+else console.log('usage: hunt [--stores a,b] [--kinds shopify,woocommerce] [--max N] [--dry] | probe <url> | budget | match [--model id] [--embedder fake] [--rerank bgem3|fake] [--in out]');

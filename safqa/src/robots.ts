@@ -1,6 +1,6 @@
-// robots.txt via Crawlee's RobotsTxtFile parser, fetched with our honest UA. Missing robots = allowed;
+// robots.txt decisions by our RFC 9309 matcher (src/robots-rfc9309.ts, Protego-checked), fetched with our honest UA. Missing robots = allowed;
 // a robots.txt that answers 401/403 = the site refuses crawlers, so we stop.
-import { RobotsTxtFile } from 'crawlee';
+import { RobotsRules } from './robots-rfc9309.ts';
 import { UA_TOKEN } from './config.ts';
 import { politeFetch, setHostDelay } from './http.ts';
 
@@ -10,9 +10,12 @@ export async function loadRobots(base: string): Promise<Robots> {
   let body = ''; let status = 0;
   try { const r = await politeFetch(url, { accept: 'text/plain,*/*', timeoutMs: 30_000 }); status = r.status; body = r.status === 200 ? await r.text() : ''; } catch { /* unreachable = no rules */ }
   if (status === 401 || status === 403) return { allowed: () => false, sitemaps: [], refused: true };
-  const rf = RobotsTxtFile.from(url, body);
-  const delay = Number(body.match(/crawl-delay:\s*([\d.]+)/i)?.[1] ?? 0);
-  if (delay) setHostDelay(new URL(base).host, delay * 1000);
-  const sitemaps = [...body.matchAll(/^\s*sitemap:\s*(\S+)/gim)].map((m) => m[1]!);
-  return { allowed: (u) => rf.isAllowed(u, UA_TOKEN), sitemaps, refused: false };
+  const r = parseRobots(url, body);
+  if (r.crawlDelaySec) setHostDelay(new URL(base).host, r.crawlDelaySec * 1000);
+  return { allowed: r.allowed, sitemaps: r.sitemaps, refused: false };
+}
+/** Pure parse step (no network): exported so the Protego parity script can run the same code on saved robots files. */
+export function parseRobots(_url: string, body: string): { allowed: (u: string) => boolean; sitemaps: string[]; crawlDelaySec: number } {
+  const rules = new RobotsRules(body);
+  return { allowed: (u) => rules.isAllowed(u, UA_TOKEN), sitemaps: rules.sitemaps, crawlDelaySec: rules.crawlDelay(UA_TOKEN) };
 }

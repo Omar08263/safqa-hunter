@@ -34,6 +34,10 @@ export interface MatchOptions {
   reject?: number;
   /** Max grey-zone pairs returned for a reranker, per run. */
   greyCap?: number;
+  /** Second stage (cheapest-first): only grey pairs are re-scored by a bigger model (BGE-M3). Defaults are the
+   *  conservative thresholds measured on the 698 labeled pairs (uint8 ONNX): ≥0.90 → 4 tp/0 fp; <0.50 → 1 same lost
+   *  per 120 different rejected. Anything in between stays grey. */
+  rerank?: { embed: Embedder; accept?: number; reject?: number };
 }
 
 export type Decision = 'same' | 'different' | 'grey';
@@ -45,6 +49,8 @@ export interface PairResult {
   decision: Decision;
   method: 'gtin' | 'matchkey' | 'embedding' | 'conflict';
   conflict?: string;
+  /** Set when the grey-zone reranker decided this pair (the cosine of the second model). */
+  rerankScore?: number;
 }
 
 /** Blocking keys: brand+category, brand+rare code, GTIN. A pair is compared if it shares any key. */
@@ -120,6 +126,23 @@ export async function matchProducts(
     }
   }
 
+  // Stage 2 (only grey pairs, capped): BGE-M3 re-scores; it may accept at a very high cosine or reject at a low one.
+  let reranked = 0;
+  if (opts.rerank) {
+    const rAccept = opts.rerank.accept ?? 0.9, rReject = opts.rerank.reject ?? 0.5;
+    const greyPairs = pairs.filter((p) => p.decision === 'grey' && p.method === 'embedding').slice(0, greyCap);
+    if (greyPairs.length) {
+      const texts = [...new Set(greyPairs.flatMap((p) => [p.a.embedText, p.b.embedText]))];
+      const vecs = await opts.rerank.embed(texts);
+      const vecOf = new Map(texts.map((t, k) => [t, vecs[k]!]));
+      for (const p of greyPairs) {
+        const sc = cosine(vecOf.get(p.a.embedText)!, vecOf.get(p.b.embedText)!);
+        p.rerankScore = sc; reranked++;
+        if (sc >= rAccept) p.decision = 'same'; else if (sc < rReject) p.decision = 'different';
+      }
+    }
+  }
+
   // Conservative clustering: union-find over 'same' pairs, but a merge is refused
   // when it would join two clusters that contain a hard-conflicting pair.
   const parent = norm.map((_, i) => i);
@@ -148,7 +171,7 @@ export async function matchProducts(
       same: pairs.filter((p) => p.decision === 'same').length,
       different: pairs.filter((p) => p.decision === 'different').length,
       grey: grey.length, greyOverCap: Math.max(0, grey.length - greyCap),
-      clusters: clusters.length, refusedMerges,
+      clusters: clusters.length, refusedMerges, reranked,
     },
   };
 }

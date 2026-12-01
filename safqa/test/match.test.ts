@@ -97,3 +97,29 @@ describe('centroid classifier (fake embedder)', () => {
     expect(cosine(v!, v!)).toBeCloseTo(1);
   });
 });
+
+describe('grey-zone reranker (BGE-M3 stage, cheapest-first)', () => {
+  const prods = [
+    { url: 'k1', store: 'btech', brand: 'Acme', title: 'Acme Electric Kettle Red' },
+    { url: 'k2', store: 'raya', brand: 'Acme', title: 'Acme Electric Kettle Crimson' },
+  ];
+  const vec = (a: number, b: number) => new Float32Array([a, b]);
+  const stage1: Embedder = async (texts) => texts.map((t) => (t.includes('Red') ? vec(1, 0) : vec(0.7, Math.sqrt(1 - 0.49)))); // cosine 0.70 → grey
+  const rr = (cos: number): Embedder => async (texts) => texts.map((t) => (t.includes('Red') ? vec(1, 0) : vec(cos, Math.sqrt(1 - cos * cos))));
+  it('leaves grey alone without a reranker, decides it with one, and counts how many it touched', async () => {
+    const base = await matchProducts(prods, stage1);
+    expect(base.pairs[0]!.decision).toBe('grey');
+    const up = await matchProducts(prods, stage1, { rerank: { embed: rr(0.95) } });
+    expect(up.pairs[0]).toMatchObject({ decision: 'same' }); expect(up.pairs[0]!.rerankScore).toBeCloseTo(0.95, 2); expect(up.stats.reranked).toBe(1);
+    const down = await matchProducts(prods, stage1, { rerank: { embed: rr(0.2) } });
+    expect(down.pairs[0]!.decision).toBe('different');
+    const mid = await matchProducts(prods, stage1, { rerank: { embed: rr(0.7) } });
+    expect(mid.pairs[0]!.decision).toBe('grey'); // between 0.50 and 0.90: still undecided, never guessed
+  });
+  it('never calls the reranker when nothing is grey', async () => {
+    let calls = 0;
+    const sure: Embedder = async (t) => t.map(() => vec(1, 0));
+    await matchProducts(prods, sure, { rerank: { embed: async (t) => { calls++; return t.map(() => vec(1, 0)); } } });
+    expect(calls).toBe(0);
+  });
+});
