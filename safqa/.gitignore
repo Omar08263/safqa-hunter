@@ -4,3 +4,4 @@ state/
 .model-cache/
 *.sqlite
 *.sqlite-journal
+__pycache__/
