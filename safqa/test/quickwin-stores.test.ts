@@ -15,7 +15,7 @@ describe('quick-win store adapters', () => {
   });
   it('raneen product regex takes model-code / long-name slugs and skips short category slugs and deep paths', () => {
     const re = store('raneen').product!;
-    for (const u of ['https://www.raneen.com/ar/b0dz32jbpv', 'https://www.raneen.com/ar/ho1054152slv', 'https://www.raneen.com/ar/dice-cotton-sleeveless-undershirt-for-men-one-piece-xxl-multicolor']) expect(re.test(u), u).toBe(true);
-    for (const u of ['https://www.raneen.com/ar/sneaker-for-boys', 'https://www.raneen.com/ar/eid-ar', 'https://www.raneen.com/ar/electronics/computers/laptop-accessories']) expect(re.test(u), u).toBe(false);
+    for (const u of ['https://www.raneen.com/ar/b0dz32jbpv', 'https://www.raneen.com/ar/ho1054152slv', 'https://www.raneen.com/ar/dry-fit-leggings-pants-for-girls', 'https://www.raneen.com/ar/dice-cotton-sleeveless-undershirt-for-men-one-piece-xxl-multicolor']) expect(re.test(u), u).toBe(true);
+    for (const u of ['https://www.raneen.com/ar/sneaker-for-boys', 'https://www.raneen.com/ar/eid-ar', 'https://www.raneen.com/ar/11-11', 'https://www.raneen.com/ar/back-to-school-en', 'https://www.raneen.com/ar/privacy-policy-cookie-restriction-mode', 'https://www.raneen.com/ar/help-center-about-us', 'https://www.raneen.com/ar/electronics/computers/laptop-accessories']) expect(re.test(u), u).toBe(false);
   });
 });
