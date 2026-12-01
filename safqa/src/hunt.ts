@@ -68,6 +68,12 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
   if (robots.refused) { noteRefusal(); return done('refused', 'robots.txt answered 401/403'); }
   run.ucp = await discoverUcp(s.base, robots, st, s.id); // merchant agent-interface signal (1 polite GET/day/store); never used to bulk-read catalogs
   const sink = new Sink(s.id, o.dry);
+  // Items the Worker did not take because it does not know this store id are NOT 'sent': forget their fingerprint so the next run retries them.
+  const unknownUrls = new Set<string>();
+  const forget = (u: string) => { const p = (st.urls[s.id] ?? {})[u]; if (p) { delete p.hash; delete p.sentAt; delete p.price; delete p.inStock; } };
+  sink.onResults = (items, sts) => items.forEach((it, i) => { if (sts[i] === 'unknown_store') { unknownUrls.add(it.url); forget(it.url); } });
+  const endStatus = () => (sink.stats.unknownStop ? 'unknown-store' : sink.stats.budgetStop ? 'budget' : 'ok');
+  const unknownNote = 'Worker does not know this store id (unknown_store): register it in STORE_NAMES';
   const seen = (st.urls[s.id] ??= {});
   const keys = new Set<string>();
   const priced: { key: string; price: number }[] = [];
@@ -102,6 +108,7 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
     if (evs.length) { countEvents(events, evs); if (evLog.length < 500) for (const e of evs.filter((x) => x.kind !== 'new')) evLog.push(JSON.stringify({ at: new Date().toISOString(), store: s.id, url: it.url, title: it.title.slice(0, 80), ...e })); }
     const ok = await sink.add(it);
     seen[it.url] = { ...(prev ?? { first: Date.now() }), last: Date.now(), hash: h, fails: 0, sentAt: Date.now(), price: it.price ?? undefined, inStock: it.inStock, changes: (prev?.changes ?? 0) + (prev?.hash && prev.hash !== h ? 1 : 0), scrapeStatus: 'ok', ...keepValidators };
+    if (unknownUrls.has(it.url)) forget(it.url); // this very item was in the batch the Worker answered unknown_store to
     return ok;
   };
 
@@ -117,7 +124,7 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
     }
     await sink.flush(); run.sink = sink.stats; run.groups = keys.size; run.anomalies = countAnomalies(priced);
     if (run.fetched > 0) st.refusals[s.id] = 0; // store answered: reset the escalation ladder
-    return done(sink.stats.budgetStop ? 'budget' : 'ok');
+    return done(endStatus(), sink.stats.unknownStop ? unknownNote : undefined);
   }
 
   // 1) stream the sitemap(s) (chunked; ETag reuse when unchanged — a 304 replays the cached entry list).
@@ -182,7 +189,7 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
     requestQueue,
     maxConcurrency: 2, maxRequestRetries: 1, requestHandlerTimeoutSecs: 90, maxRequestsPerCrawl: max,
     async requestHandler({ request }) {
-      if (refused || sink.stats.budgetStop) return;
+      if (refused || sink.stats.budgetStop || sink.stats.unknownStop) return;
       const prev = seen[request.url];
       const cond: Record<string, string> = {};
       if (prev?.etag) cond['if-none-match'] = prev.etag;
@@ -254,7 +261,7 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
   if (refused) noteRefusal(refusedMs);
   else if (run.fetched > 0) st.refusals[s.id] = 0; // store answered: reset the escalation ladder
   run.sink = sink.stats; run.groups = keys.size; run.anomalies = countAnomalies(priced);
-  return done(refused ? 'refused' : sink.stats.budgetStop ? 'budget' : 'ok', refused || undefined);
+  return done(refused ? 'refused' : endStatus(), refused || (sink.stats.unknownStop ? unknownNote : undefined));
 }
 
 /** Default hunt = EVERY store kind. Feed stores (Shopify/WooCommerce public catalogues) are the
