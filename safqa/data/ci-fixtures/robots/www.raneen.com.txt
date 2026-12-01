@@ -1,0 +1,145 @@
+# robots.txt for raneen.com
+#
+# This file is the single authoritative source for the site's crawl rules.
+# Rationale, octet counts and edit rules are documented in the repository,
+# deliberately not here. Read that before changing anything: precedence is
+# decided by pattern length, so several rules below depend on each other.
+
+User-agent: *
+
+# Content Signals (https://contentsignals.org/): what the content may be used
+# for once fetched. Search indexing, answers in AI tools and AI training are
+# all allowed, matching the allow-by-absence policy below. It states a
+# preference only and changes no crawl rule; crawlers that do not know the
+# directive ignore the line.
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+# Crawl rate cap. Note that Google ignores this directive.
+Crawl-delay: 10
+
+# Assets crawlers need in order to render pages.
+Allow: /media/
+Allow: /static/
+Allow: /*.css$
+Allow: /*.js$
+Allow: /*.png$
+Allow: /*.jpg$
+Allow: /*.webp$
+Allow: /*.svg$
+
+# Pagination stays crawlable. It is a discovery path for deep catalogue pages.
+Allow: /*?p=
+
+# Shopby AJAX fragments (?p=N&shopbyAjax=1) match Allow: /*?p= above, so Googlebot
+# rendered them as pages. This Disallow is longer, so it wins for them while
+# plain ?p=N pagination stays allowed.
+Disallow: /*shopbyAjax=
+
+# Block every other query string: filters, sorting and tracking parameters.
+Disallow: /*?
+Disallow: *?*=*
+
+# Filesystem paths.
+Disallow: /lib/
+Disallow: /pkginfo/
+Disallow: /report/
+Disallow: /var/
+
+# Application routes, listed once per store code because matching is anchored
+# at the start of the path. Do not collapse these into wildcards.
+Disallow: /catalog/
+Disallow: /ar/catalog/
+Disallow: /en/catalog/
+
+# Product pages on the ID-based route. Some products are reachable only here,
+# so this path stays crawlable. Each paired Disallow is required, not
+# decorative, and must be removed together with its Allow.
+Allow: /catalog/product/view/
+Allow: /ar/catalog/product/view/
+Allow: /en/catalog/product/view/
+Disallow: /catalog/product/view/*?
+Disallow: /ar/catalog/product/view/*?
+Disallow: /en/catalog/product/view/*?
+
+# Category pages on the ID-based route, same reasoning as above.
+# The ?p= rules keep pagination crawlable, as it is elsewhere in this file.
+Allow: /catalog/category/view/
+Allow: /ar/catalog/category/view/
+Allow: /en/catalog/category/view/
+Disallow: /catalog/category/view/*?
+Disallow: /ar/catalog/category/view/*?
+Disallow: /en/catalog/category/view/*?
+Allow: /catalog/category/view/*?p=
+Allow: /ar/catalog/category/view/*?p=
+Allow: /en/catalog/category/view/*?p=
+
+# Application routes continued.
+Disallow: /customer/
+Disallow: /ar/customer/
+Disallow: /en/customer/
+Disallow: /checkout/
+Disallow: /ar/checkout/
+Disallow: /en/checkout/
+Disallow: /catalogsearch/
+Disallow: /ar/catalogsearch/
+Disallow: /en/catalogsearch/
+Disallow: /review/
+Disallow: /ar/review/
+Disallow: /en/review/
+Disallow: /sendfriend/
+Disallow: /ar/sendfriend/
+Disallow: /en/sendfriend/
+
+# Site-specific.
+Disallow: /*.php$
+Disallow: */shopby/
+Disallow: */ar/weekly-package
+Disallow: */ss_zayed/
+
+# Blocked crawlers: scrapers, site rippers, defunct agents, and Google's
+# research crawler that does not feed Search.
+#
+# Search and AI crawlers are allowed by ABSENCE, which is deliberate. Never add
+# an "Allow: /" group for a named bot: crawlers use only the single most-specific
+# matching group, so that agent would ignore every rule above, including the
+# checkout and customer paths.
+
+User-agent: CazoodleBot
+Disallow: /
+
+User-agent: MJ12bot
+Disallow: /
+
+User-agent: dotbot/1.0
+Disallow: /
+
+User-agent: Gigabot
+Disallow: /
+
+User-agent: EtaoSpider
+Disallow: /
+
+User-agent: CopyRightCheck
+Disallow: /
+
+User-agent: Offline Explorer
+Disallow: /
+
+User-agent: QueryN Metasearch
+Disallow: /
+
+User-agent: True_Robot
+Disallow: /
+
+# Google's generic research crawler. Google documents it as not used for Search
+# (Googlebot is a separate agent), and it fetched ~20k pages a day, mostly
+# noindex filter combinations.
+User-agent: GoogleOther
+Disallow: /
+
+
+
+# Sitemaps
+
+Sitemap: https://www.raneen.com/sitemap/sitemap_ar.xml
+Sitemap: https://www.raneen.com/sitemap/sitemap_en.xml

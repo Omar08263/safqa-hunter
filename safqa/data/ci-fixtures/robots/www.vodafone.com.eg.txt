@@ -1,0 +1,21 @@
+# Allow all general search engines
+User-agent: *
+Allow: /
+# Explicitly allow AI-based crawlers
+User-agent: OAI-SearchBot
+Allow: /
+User-agent: ChatGPT-User
+Allow: /
+User-agent: Google-Extended
+Allow: /
+User-agent: Bingbot
+Allow: /
+User-agent: ClaudeBot
+Allow: /
+User-agent: YouBot
+Allow: /
+User-agent: PerplexityBot
+Allow: /
+# Sitemaps
+Sitemap: https://web.vodafone.com.eg/site-a/sitemap-en.xml
+Sitemap: https://web.vodafone.com.eg/site-a/sitemap-ar.xml

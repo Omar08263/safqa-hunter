@@ -1,0 +1,421 @@
+# GOOGLE CRAWLERS-Full access 
+
+User-agent: Googlebot 
+
+Disallow:  
+
+User-agent: Googlebot-Image 
+
+Disallow:  
+
+User-agent: AdsBot-Google 
+
+Disallow:  
+
+
+# GENERAL CRAWLER RULES 
+
+
+User-agent: * 
+
+Allow: / 
+
+Allow: /ads.txt 
+
+Allow: /app-ads.txt 
+
+# Transactional pages 
+
+Disallow: /*/cart$ 
+
+Disallow: /*/cart?* 
+
+Disallow: /*/cart/* 
+
+Disallow: /*/checkout$ 
+
+Disallow: /*/checkout?* 
+
+Disallow: /*/checkout/* 
+
+Disallow: /*/fastpay$ 
+
+Disallow: /*/fastpay?* 
+
+Disallow: /*/fastpay/* 
+
+Disallow: /*/preBasket$ 
+
+Disallow: /*/preBasket?* 
+
+Disallow: /*/preBasket/* 
+
+
+# Account pages 
+
+Disallow: /*/my-account$ 
+
+Disallow: /*/my-account?* 
+
+Disallow: /*/my-account/* 
+
+Disallow: /*/login$ 
+
+Disallow: /*/login?* 
+
+Disallow: /*/login/* 
+
+Disallow: /*/register$ 
+
+Disallow: /*/register?* 
+
+Disallow: /*/register/* 
+
+
+# Internal search pages 
+
+Disallow: /*/search$ 
+
+Disallow: /*/search?* 
+
+Disallow: /*/search/* 
+
+
+# Test and undefined URLs 
+
+Disallow: /*uat1* 
+
+Disallow: /*undefined* 
+
+
+# Affiliate parameters 
+
+Disallow: /*?aff=* 
+
+Disallow: /*&aff=* 
+
+
+# Country parameters 
+
+Disallow: /*?country 
+
+Disallow: /*&country 
+
+
+# Search query parameters 
+
+Disallow: /*?q= 
+
+Disallow: /*&q= 
+
+
+# Language parameters 
+
+Disallow: /*?lang= 
+
+Disallow: /*&lang= 
+
+
+# PL parameters 
+
+Disallow: /*?pl= 
+
+Disallow: /*&pl= 
+
+
+# Request parameters 
+
+Disallow: /*?request 
+
+Disallow: /*&request 
+
+
+# Tracking parameters 
+
+Disallow: /*?sc_wbt=1 
+
+Disallow: /*&sc_wbt=1 
+
+
+# Discount parameters 
+
+Disallow: /*?discount= 
+
+Disallow: /*&discount= 
+
+
+# Size parameters 
+
+Disallow: /*?sizeRank 
+
+Disallow: /*&sizeRank 
+
+
+# Price parameters 
+
+Disallow: /*?price= 
+
+Disallow: /*&price= 
+
+
+# Range parameters 
+
+Disallow: /*?range= 
+
+Disallow: /*&range= 
+
+
+# Manufacturer parameters 
+
+Disallow: /*?manufacturerName= 
+
+Disallow: /*&manufacturerName= 
+
+
+# Branchify parameters 
+
+Disallow: /*?branchify 
+
+Disallow: /*&branchify 
+
+
+# Help pages (country-specific) 
+
+Disallow: /*/helpae$ 
+
+Disallow: /*/helpae?* 
+
+Disallow: /*/helpae/* 
+
+Disallow: /*/helpsa$ 
+
+Disallow: /*/helpsa?* 
+
+Disallow: /*/helpsa/* 
+
+Disallow: /*/helpbh$ 
+
+Disallow: /*/helpbh?* 
+
+Disallow: /*/helpbh/* 
+
+Disallow: /*/helpkw$ 
+
+Disallow: /*/helpkw?* 
+
+Disallow: /*/helpkw/* 
+
+Disallow: /*/helpom$ 
+
+Disallow: /*/helpom?* 
+
+Disallow: /*/helpom/* 
+
+Disallow: /*/helpeg$ 
+
+Disallow: /*/helpeg?* 
+
+Disallow: /*/helpeg/* 
+
+Disallow: /*/helpqa$ 
+
+Disallow: /*/helpqa?* 
+
+Disallow: /*/helpqa/* 
+
+
+# BLOCK SPECIFIED CRAWLING SOFTWARE 
+
+User-agent: sitecheck.internetseer.com 
+
+Disallow: / 
+
+User-agent: Zealbot 
+
+Disallow: / 
+
+User-agent: MSIECrawler 
+
+Disallow: / 
+
+User-agent: SiteSnagger 
+
+Disallow: / 
+
+User-agent: WebStripper 
+
+Disallow: / 
+
+User-agent: WebCopier 
+
+Disallow: / 
+
+User-agent: Fetch 
+
+Disallow: / 
+
+User-agent: Offline Explorer 
+
+Disallow: / 
+
+User-agent: Teleport 
+
+Disallow: / 
+
+User-agent: TeleportPro 
+
+Disallow: / 
+
+User-agent: WebZIP 
+
+Disallow: / 
+
+User-agent: linko 
+
+Disallow: / 
+
+User-agent: HTTrack 
+
+Disallow: / 
+
+User-agent: Microsoft.URL.Control 
+
+Disallow: / 
+
+User-agent: Xenu 
+
+Disallow: / 
+
+User-agent: larbin 
+
+Disallow: / 
+
+User-agent: libwww 
+
+Disallow: / 
+
+User-agent: ZyBORG 
+
+Disallow: / 
+
+User-agent: Download Ninja 
+
+Disallow: / 
+
+User-agent: WebReaper 
+
+Disallow: / 
+
+User-agent: MJ12bot 
+
+Disallow: / 
+
+User-agent: EtaoSpider 
+
+Disallow: / 
+
+User-agent: CazoodleBot 
+
+Disallow: / 
+
+User-agent: dotbot/1.0 
+
+Disallow: / 
+
+User-agent: Gigabot 
+
+Disallow: / 
+
+
+# AI CRAWLER POLICY — All allowed 
+
+# OpenAI (GPT / ChatGPT) 
+
+User-agent: GPTBot 
+
+Allow: / 
+
+User-agent: OAI-SearchBot 
+
+Allow: / 
+
+# Google AI (Gemini) — does NOT affect regular Googlebot 
+
+User-agent: Google-Extended 
+
+Allow: / 
+
+# Anthropic (Claude) 
+
+User-agent: anthropic-ai 
+
+Allow: / 
+
+User-agent: Claude-Web 
+
+Allow: / 
+
+User-agent: ClaudeBot 
+
+Allow: / 
+
+# Common Crawl 
+
+User-agent: CCBot 
+
+Allow: / 
+
+# Perplexity AI 
+
+User-agent: PerplexityBot 
+
+Allow: / 
+
+# Apple AI 
+
+User-agent: Applebot-Extended 
+
+Allow: / 
+
+# Cohere AI 
+
+User-agent: cohere-ai 
+
+Allow: / 
+
+# ByteDance 
+
+User-agent: Bytespider 
+
+Allow: / 
+
+# Amazon 
+
+User-agent: Amazonbot 
+
+Allow: / 
+
+# Diffbot 
+
+User-agent: Diffbot 
+
+Allow: / 
+
+# Sitemap
+
+Sitemap: https://www.homecentre.com/ae/ar/sitemapindex.xml
+Sitemap: https://www.homecentre.com/ae/en/sitemapindex.xml
+Sitemap: https://www.homecentre.com/bh/ar/sitemapindex.xml
+Sitemap: https://www.homecentre.com/bh/en/sitemapindex.xml
+Sitemap: https://www.homecentre.com/sa/ar/sitemapindex.xml
+Sitemap: https://www.homecentre.com/sa/en/sitemapindex.xml
+Sitemap: https://www.homecentre.com/kw/ar/sitemapindex.xml
+Sitemap: https://www.homecentre.com/kw/en/sitemapindex.xml
+Sitemap: https://www.homecentre.com/qa/en/sitemapindex.xml
+Sitemap: https://www.homecentre.com/qa/ar/sitemapindex.xml
+Sitemap: https://www.homecentre.com/om/en/sitemapindex.xml
+Sitemap: https://www.homecentre.com/om/ar/sitemapindex.xml
+Sitemap: https://www.homecentre.com/eg/en/sitemapindex.xml
+Sitemap: https://www.homecentre.com/eg/ar/sitemapindex.xml
+
+Host: www.homecentre.com

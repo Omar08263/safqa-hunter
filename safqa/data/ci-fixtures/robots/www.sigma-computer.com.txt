@@ -1,0 +1,55 @@
+User-Agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /checkout/payment
+Disallow: /checkout/success
+Disallow: /user-profile/account-info
+Disallow: /user-profile/addresses
+Disallow: /user-profile/change-password
+Disallow: /*.json$
+Disallow: /*_buildManifest.js$
+Disallow: /*_middlewareManifest.js$
+Disallow: /*_ssgManifest.js$
+Disallow: /*.js.map$
+
+User-Agent: Googlebot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-Agent: Googlebot-Image
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-Agent: AdsBot-Google
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-Agent: Bingbot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Crawl-delay: 5
+
+User-Agent: ExaSearchBot
+User-Agent: KeenableBot
+User-Agent: OctenSearchBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Crawl-delay: 10
+
+User-Agent: AhrefsBot
+User-Agent: SemrushBot
+User-Agent: MJ12bot
+User-Agent: DotBot
+User-Agent: BLEXBot
+Disallow: /
+
+Host: https://sigma-computer.com
+Sitemap: https://sigma-computer.com/sitemap.xml
+Sitemap: https://sigma-computer.com/en/item/sitemap.xml
+Sitemap: https://sigma-computer.com/ar/item/sitemap.xml

@@ -1,0 +1,364 @@
+# Public site
+# bot must follow this rules
+# Site scaping is permited IF the user-agent is clearly identify it as a bot and
+# the bot owner and is using less than 200 request per minute
+# Bot identification must have a owner url or contact if we need to contact them
+# Bots with fake user-agent will be blocked
+# Bots trying to use too many IPs to increase performance may also be blocked.
+# If you need more than 200 RPM, please contact the email techops at jumia com
+#
+# Sitemap files
+Sitemap: https://static.jumia.com.eg/index-sitemap.xml
+Sitemap: https://www.jumia.com.eg/slp/nc/sitemap/sitemap.xml
+Sitemap: https://www.jumia.com.eg/blog/wp-sitemap.xml
+
+# --- AI Search Bots ---
+# GPTBot, ChatGPT-User, OAI-SearchBot, PerplexityBot, ClaudeBot and
+# anthropic-ai intentionally have NO group of their own.
+#
+# Under RFC 9309 2.2.1 a crawler obeys exactly ONE group - the most specific
+# one matching its token - and never inherits "User-agent: *". A group such as
+#     User-agent: GPTBot
+#     Allow: /
+# is therefore that crawler's COMPLETE ruleset, and exempts it from every
+# facet / crawl-trap rule below. Position in the file is irrelevant.
+#
+# Letting these tokens fall through to "User-agent: *" is what gives them
+# access to real content AND subjects them to the crawl-trap blocks.
+# Do not re-add per-bot groups without copying the full ruleset into them.
+
+# Training / grounding opt-in token, not a crawler - has no effect on crawl rate
+User-agent: Google-Extended
+Allow: /
+
+# Block training-only crawlers
+User-agent: CCBot
+Disallow: /
+
+# ============ All other crawlers ============
+User-agent: *
+# Front-end assets must stay crawlable so pages can be rendered (JMIA-32323)
+Allow: /assets_he/
+Allow: /assets_hy/
+# multiple brand selectors
+Disallow: *--*
+Disallow: /ar/*/*--*
+Disallow: /mobapi/
+
+# EN Folder
+Disallow: /en/
+# facets
+Disallow: /*ac_design=
+Disallow: /*age_group=
+Disallow: /*attachment_id=
+Disallow: /*app_topsize=
+Disallow: /*appbottom_size=
+Disallow: /*area_of_use=
+Disallow: /*band_material=
+Disallow: /*battery=
+Disallow: /*beauty_features=
+Disallow: /*burners=
+Disallow: /*capacity=
+Disallow: /*capacity_litres=
+Disallow: /*capacity_kg=
+Disallow: /*capacity_kva=
+Disallow: /*capacity_mah=
+Disallow: /*car_scent=
+Disallow: /*case_material=
+Disallow: /*collection=
+Disallow: /*color=
+Disallow: /*color_family=
+Disallow: /*collar_type=
+Disallow: /*compatible_with=
+Disallow: /*connection=
+Disallow: /*connectivity=
+Disallow: /*connexion=
+Disallow: /*cookertype=
+Disallow: /*cpu_brand=
+Disallow: /*cpu_speed=
+Disallow: /*diapers_size=
+Disallow: /*dir=
+Disallow: /*display_features=
+Disallow: /*display_size=
+Disallow: /*display_type=
+Disallow: /*electronics_features=
+Disallow: /*fan_type=
+Disallow: /*fridge_feet=
+Disallow: /*from=
+Disallow: /*gender=
+Disallow: /*graphics_card=
+Disallow: /*graphics_memory=
+Disallow: /*grounds=
+Disallow: /*hair_type=
+Disallow: /*hdd_size=
+Disallow: /*heatertype=
+Disallow: /*heels_height=
+Disallow: /*heel_type=
+Disallow: /*horse_power=
+Disallow: /*jumia_recommended=
+Disallow: /*kettle_material=
+Disallow: /*lightingtype=
+Disallow: /*machine_type=
+Disallow: /*main_material=
+Disallow: /*material_family=
+Disallow: /*megapixels=
+Disallow: /*megapixels_secondary=
+Disallow: /*network_supported=
+Disallow: /*network_type=
+Disallow: /*operating_system=
+Disallow: /*optical_zoom=
+Disallow: /*paper_size=
+Disallow: /*perfume_size=
+Disallow: /*perfume_type=
+Disallow: /*phone_compatibility=
+Disallow: /*power=
+Disallow: /*price=
+Disallow: /*product_line=
+Disallow: /*product_type=
+Disallow: /*ram=
+Disallow: /*ram_memory=
+Disallow: /*rating=
+Disallow: /*replytocom=
+Disallow: /*rom_stockage=
+Disallow: /*school_level=
+Disallow: /*screentechnolgy=
+Disallow: /*season=
+Disallow: /*seller_product=
+Disallow: /*seller_score=
+Disallow: /*setDevice=
+Disallow: /*shipped_from=
+Disallow: /*shipped_from_overseas=
+Disallow: /*shoe_size=
+Disallow: /*size=
+Disallow: /*sim_number=
+Disallow: /*simcard_type=
+Disallow: /*skin_type=
+Disallow: /*sort=
+Disallow: /*sortDirection=
+Disallow: /*sortdirection=
+Disallow: /*special_price=
+Disallow: /*sports_features=
+Disallow: /*storage_capacity=
+Disallow: /*stove_type=
+Disallow: /*style=
+Disallow: /*system_memory=
+Disallow: /*toys_characters=
+Disallow: /*tv_technology=
+Disallow: /*viewType=
+Disallow: /*washingmachine_type=
+Disallow: /*watch_resistance=
+Disallow: /*waterdispenser=
+Disallow: /*wattage=
+Disallow: /*width=
+Disallow: /*userSpecific=
+Disallow: /*token=
+
+# facets added June 2021
+Disallow: /*price_discount=
+Disallow: /*return=
+Disallow: /*tag=
+Disallow: /*shop_premium_services=
+Disallow: /*size=
+Disallow: /*crosslist_redirect_popin=
+
+# tracking parameters - prevent crawl budget waste on campaign/ad URLs (JMIA-11849)
+Disallow: /*?utm_*
+Disallow: /*&utm_*
+Disallow: /*?gclid=*
+Disallow: /*&gclid=*
+Disallow: /*?fbclid=*
+Disallow: /*&fbclid=*
+# site search
+Disallow: /*q=
+# paths
+Disallow: */ur/
+Disallow: */assets/
+Disallow: */recommendation/
+Disallow: */customer/
+Disallow: */wishlist/
+Disallow: */suggestion/
+Disallow: */cart/
+Disallow: */catalog/
+Disallow: */onepagecheckout/
+Disallow: */ratingreview/
+Disallow: */index/error/
+Disallow: */ajax/reminder/
+Disallow: */all-products/
+Disallow: /ar/all-products/
+Disallow: */VoucherPage
+Allow: /fragment/contents/
+Disallow: */fragment/
+Disallow: /*/all-products/
+Disallow: /all-products/*/
+Disallow: /checkout/
+Disallow: /fragment/
+Disallow: /flash-sales/*flashsale=
+
+# paths added June 2021
+Disallow: */new-products/
+Disallow: */special-price/
+Disallow: */brands/
+Disallow: */top-sellers/
+Disallow: */seller/
+
+#Allow access to product specifications and ratings
+Allow: /catalog/productspecifications/
+Allow: /catalog/productratingsreviews/
+
+#Jumia global bot control
+
+#Bypass Rule.
+Allow: /*.css
+Allow: /*.js
+Allow: *.png
+Allow: *.jpg
+Allow: /*/*/*/*.css
+Allow: *--*.png
+Allow: /*--*.html$
+
+#Allow access to XML Sitemaps
+Allow: /slp/nc/sitemap/
+Allow: /ar/slp/nc/sitemap/
+Allow: /ar/slp/nc/sitemap/*
+
+#Block Crawling of CSB pages
+Disallow: /*/*/*/
+Allow: /ar/*/*/
+
+#Block MLP SP folders
+Disallow: /mlp-*/*/
+Disallow: /mlp-*/*page=
+Disallow: /sp-*/*/
+Disallow: /sp-*/*page=
+
+#Block other languages
+Disallow: /ar/*/*/*/
+Disallow: /ar/*/*--*
+Disallow: /ar/*--*
+Disallow: /ar/mlp-*/*/
+Disallow: /ar/sp-*/*/
+
+#Block facets AR for CSB
+Disallow: /ar/*/*ac_design=
+Disallow: /ar/*/*age_group=
+Disallow: /ar/*/*attachment_id=
+Disallow: /ar/*/*app_topsize=
+Disallow: /ar/*/*appbottom_size=
+Disallow: /ar/*/*area_of_use=
+Disallow: /ar/*/*band_material=
+Disallow: /ar/*/*battery=
+Disallow: /ar/*/*beauty_features=
+Disallow: /ar/*/*burners=
+Disallow: /ar/*/*capacity=
+Disallow: /ar/*/*capacity_litres=
+Disallow: /ar/*/*capacity_kg=
+Disallow: /ar/*/*capacity_kva=
+Disallow: /ar/*/*capacity_mah=
+Disallow: /ar/*/*car_scent=
+Disallow: /ar/*/*case_material=
+Disallow: /ar/*/*collection=
+Disallow: /ar/*/*color=
+Disallow: /ar/*/*color_family=
+Disallow: /ar/*/*collar_type=
+Disallow: /ar/*/*compatible_with=
+Disallow: /ar/*/*connection=
+Disallow: /ar/*/*connectivity=
+Disallow: /ar/*/*connexion=
+Disallow: /ar/*/*cookertype=
+Disallow: /ar/*/*cpu_brand=
+Disallow: /ar/*/*cpu_speed=
+Disallow: /ar/*/*diapers_size=
+Disallow: /ar/*/*dir=
+Disallow: /ar/*/*display_features=
+Disallow: /ar/*/*display_size=
+Disallow: /ar/*/*display_type=
+Disallow: /ar/*/*electronics_features=
+Disallow: /ar/*/*fan_type=
+Disallow: /ar/*/*fridge_feet=
+Disallow: /ar/*/*from=
+Disallow: /ar/*/*gender=
+Disallow: /ar/*/*graphics_card=
+Disallow: /ar/*/*graphics_memory=
+Disallow: /ar/*/*grounds=
+Disallow: /ar/*/*hair_type=
+Disallow: /ar/*/*hdd_size=
+Disallow: /ar/*/*heatertype=
+Disallow: /ar/*/*heels_height=
+Disallow: /ar/*/*heel_type=
+Disallow: /ar/*/*horse_power=
+Disallow: /ar/*/*jumia_recommended=
+Disallow: /ar/*/*kettle_material=
+Disallow: /ar/*/*lightingtype=
+Disallow: /ar/*/*machine_type=
+Disallow: /ar/*/*main_material=
+Disallow: /ar/*/*material_family=
+Disallow: /ar/*/*megapixels=
+Disallow: /ar/*/*megapixels_secondary=
+Disallow: /ar/*/*network_supported=
+Disallow: /ar/*/*network_type=
+Disallow: /ar/*/*operating_system=
+Disallow: /ar/*/*optical_zoom=
+Disallow: /ar/*/*paper_size=
+Disallow: /ar/*/*perfume_size=
+Disallow: /ar/*/*perfume_type=
+Disallow: /ar/*/*phone_compatibility=
+Disallow: /ar/*/*power=
+Disallow: /ar/*/*price=
+Disallow: /ar/*/*product_line=
+Disallow: /ar/*/*product_type=
+Disallow: /ar/*/*ram=
+Disallow: /ar/*/*ram_memory=
+Disallow: /ar/*/*rating=
+Disallow: /ar/*/*replytocom=
+Disallow: /ar/*/*rom_stockage=
+Disallow: /ar/*/*school_level=
+Disallow: /ar/*/*screentechnolgy=
+Disallow: /ar/*/*season=
+Disallow: /ar/*/*seller_product=
+Disallow: /ar/*/*seller_score=
+Disallow: /ar/*/*setDevice=
+Disallow: /ar/*/*shipped_from=
+Disallow: /ar/*/*shipped_from_overseas=
+Disallow: /ar/*/*shoe_size=
+Disallow: /ar/*/*size=
+Disallow: /ar/*/*sim_number=
+Disallow: /ar/*/*simcard_type=
+Disallow: /ar/*/*skin_type=
+Disallow: /ar/*/*sort=
+Disallow: /ar/*/*sortDirection=
+Disallow: /ar/*/*sortdirection=
+Disallow: /ar/*/*special_price=
+Disallow: /ar/*/*sports_features=
+Disallow: /ar/*/*storage_capacity=
+Disallow: /ar/*/*stove_type=
+Disallow: /ar/*/*style=
+Disallow: /ar/*/*system_memory=
+Disallow: /ar/*/*toys_characters=
+Disallow: /ar/*/*tv_technology=
+Disallow: /ar/*/*viewType=
+Disallow: /ar/*/*washingmachine_type=
+Disallow: /ar/*/*watch_resistance=
+Disallow: /ar/*/*waterdispenser=
+Disallow: /ar/*/*wattage=
+Disallow: /ar/*/*width=
+Disallow: /ar/*/*userSpecific=
+Disallow: /ar/*/*token=
+Disallow: /ar/*/*price_discount=
+Disallow: /ar/*/*return=
+Disallow: /ar/*/*tag=
+Disallow: /ar/*/*shop_premium_services=
+Disallow: /ar/*/*size=
+Disallow: /ar/*/*crosslist_redirect_popin=
+Disallow: /ar/*/*q=
+
+# Blog (WordPress on WP Engine): Google applies the longest matching rule,
+# so these override the shop's /*/*/*/, */brands/ and */assets/ patterns.
+Allow: /blog/wp-content/
+Allow: /blog/wp-includes/
+Allow: /blog/category/
+Allow: /blog/page/
+Disallow: /blog/wp-admin/
+Allow: /blog/wp-admin/admin-ajax.php
+Disallow: /blog/?s=
+Disallow: /blog/tag/
+Disallow: /blog/author/

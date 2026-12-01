@@ -1,0 +1,11 @@
+user-agent:*
+Disallow:
+Disallow: /checkouts/
+Disallow: /cart/
+Disallow: /myAccount/
+Disallow: /login/
+Disallow: /register/
+Disallow: /forget-password/
+Disallow: /?sort=
+Disallow: /?q=
+Sitemap: https://homzmart.com/sitemap.xml

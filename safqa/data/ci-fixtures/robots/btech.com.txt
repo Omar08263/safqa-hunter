@@ -1,0 +1,38 @@
+User-Agent: *
+Disallow: /ar/s$
+Disallow: /ar/account
+Disallow: /ar/checkout
+Disallow: /ar/not-found
+Disallow: /en/s$
+Disallow: /en/account
+Disallow: /en/checkout
+Disallow: /en/not-found
+
+User-Agent: CazoodleBot
+Disallow: /
+
+User-Agent: MJ12bot
+Disallow: /
+
+User-Agent: dotbot/1.0
+Disallow: /
+
+User-Agent: Gigabot
+Disallow: /
+
+User-Agent: EtaoSpider
+Disallow: /
+
+User-Agent: CopyrightCheck
+Disallow: /
+
+User-Agent: Offline Explorer
+Disallow: /
+
+User-Agent: QueryN Metasearch
+Disallow: /
+
+User-Agent: True_Robot
+Disallow: /
+
+Sitemap: https://btech.com/sitemap.xml

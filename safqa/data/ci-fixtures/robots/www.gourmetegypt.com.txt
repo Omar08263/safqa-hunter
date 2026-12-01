@@ -1,0 +1,82 @@
+User-agent: *
+Disallow:
+
+User-agent: Googlebot
+Disallow:
+User-agent: Mediapartners-Google
+Disallow:
+User-agent: Googlebot-image
+Disallow:
+User-agent: Applebot
+Disallow: /admin_bravo/
+User-agent: AhrefsBot
+Disallow:
+
+Disallow: /index.php/
+Disallow: /checkout/
+Disallow: /onestepcheckout/
+Disallow: /one_step_checkout/
+Disallow: /app/
+Disallow: /lib/
+Disallow: /*.php$
+Disallow: /pkginfo/
+Disallow: /report/
+Disallow: /var/
+Disallow: /catalog/
+Disallow: /customer/
+Disallow: /sendfriend/
+Disallow: /review/
+Disallow: /*SID=
+Disallow: /customer/account/
+Disallow: /customer/account/login/
+Disallow: /wp-login.php
+Disallow: /xmlrpc.php
+Disallow: /wp-confiig.php
+Disallow: /wp-content/*
+Disallow: /wp-includes/*
+Disallow: /WordPress/*
+Disallow: /wp-admin/*
+Disallow: /wp-login.php
+
+User-agent: Slackbot-LinkExpanding 
+Disallow: /
+User-agent: Slackbot
+Disallow: /
+User-agent: YandexBot
+Disallow: /
+
+# Blocked SemrushBot since it is creating lot of requests
+User-agent: SemrushBot
+Disallow: /
+
+#To block SemrushBot from crawling your site for different SEO and technical issues:
+User-agent: SiteAuditBot
+Disallow: /
+
+#To block SemrushBot from crawling your site for Backlink Audit tool:
+User-agent: SemrushBot-BA
+Disallow: / 
+
+#To block SemrushBot from crawling your site for On Page SEO Checker tool and similar tools:
+User-agent: SemrushBot-SI
+Disallow: / 
+
+#To block SemrushBot from checking URLs on your site for SWA tool:
+User-agent: SemrushBot-SWA
+Disallow: / 
+
+#To block SemrushBot from crawling your site for Content Analyzer and Post Tracking tools:
+User-agent: SemrushBot-CT
+Disallow: / 
+
+#To block SplitSignalBot from crawling your site for SplitSignal tool:
+User-agent: SplitSignalBot
+Disallow: / 
+
+#To block SemrushBot-COUB from crawling your site for Content Outline Builder tool:
+User-agent: SemrushBot-COUB
+Disallow: /
+
+#To Limit GeedoProductSearch 
+User-agent: GeedoProductSearch
+Crawl-delay: 10

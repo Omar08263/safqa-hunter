@@ -1,0 +1,121 @@
+User-agent: *
+
+# Files
+Disallow: /*en/adresse
+Disallow: /*en/adresses
+Disallow: /*en/connexion
+Disallow: /*en/cart
+Disallow: /*en/reduction
+Disallow: /*en/suivi-commande-invite
+Disallow: /*en/historique-commandes
+Disallow: /*en/identite
+Disallow: /*en/mon-compte
+Disallow: /*en/commande
+Disallow: /*en/order-confirmation
+Disallow: /*en/suivi-commande
+Disallow: /*en/avoirs
+Disallow: /*en/recuperation-mot-de-passe
+Disallow: /*ar/العنوان
+Disallow: /*ar/العناوين
+Disallow: /*ar/تسجيل الدخول
+Disallow: /*ar/عربة_التسوق
+Disallow: /*ar/خصم
+Disallow: /*ar/تتبع الطلب
+Disallow: /*ar/سجل طلبات الشراء
+Disallow: /*ar/الهوية
+Disallow: /*ar/الحساب الشخصي
+Disallow: /*ar/طلب_شراء
+Disallow: /*ar/تأكيد طلب الشراء
+Disallow: /*ar/suivi-commande
+Disallow: /*ar/ايصال الدفع
+Disallow: /*ar/استعادة كلمة المرور
+
+## Custom
+# Directories
+Disallow: /classes/
+Disallow: /config/
+Disallow: /controllers/
+Disallow: /download/
+Disallow: /localization/
+Disallow: /log/
+Disallow: /mails/
+Disallow: /override/
+Disallow: /tools/
+Disallow: /translations/
+Disallow: /upload/
+Disallow: /vendor/
+Disallow: /webtools/
+
+# Private pages
+Disallow: */address*
+Disallow: */password*
+Disallow: */order*
+Disallow: */pdf*
+Disallow: */authentication
+Disallow: */cart
+Disallow: */discount
+Disallow: */footer
+Disallow: */get-file
+Disallow: */header
+Disallow: */history
+Disallow: */identity
+Disallow: */credit-slip
+Disallow: */images.inc
+Disallow: */my-account
+Disallow: */statistics
+Disallow: */attachment.php
+Disallow: */guest-tracking
+Disallow: */login
+
+# Filters and internal search
+Disallow: */search/
+Disallow: *prod_en*
+Disallow: *prod_ar*
+Disallow: *?q=
+Disallow: *?filters=
+Disallow: *?order=
+Disallow: *?selected_filters=
+
+# Parameters
+Disallow: *controller=
+Disallow: *action=
+Allow: *action=loadReviews*
+Disallow: *tag=
+Disallow: *id_currency=
+Disallow: *search_query=
+Disallow: *merchandising=
+Disallow: *back=
+Disallow: *?_gl=
+Disallow: *?opeco=
+Disallow: *?fbclid=
+Disallow: *?_ga=
+Disallow: *?dwc
+
+# Reviews
+Disallow: *?reviews_page=
+Disallow: *?reviews_note=
+Disallow: *?reviews_sort=
+
+# Modules
+Disallow: */module/oneshop_openvoice/api*
+Disallow: */module/oneshop_member/
+Disallow: */module/deca_connect/
+Disallow: */module/oneshop_oneff/
+Disallow: */module/oneshop_stock/
+Disallow: */module/oneshop_algolia/
+Disallow: */module/ps_shoppingcart/
+Disallow: */module/oneshop_aiapi/
+Disallow: */module/oneshop_personalization_engine/
+Disallow: */module/oneshop_mobile_banners/
+Disallow: */module/oneshop_woosmap/
+Disallow: */module/oneshop_tag_management/
+
+# Cloudflare
+Disallow: */cdn-cgi/
+
+# Other
+Disallow: */_Incapsula_Resource*
+
+# Sitemaps
+Sitemap: https://www.decathlon.eg/sitemap-en-index.xml
+Sitemap: https://www.decathlon.eg/sitemap-ar-index.xml

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <base href="/">
+  <title>Mobile Shop Egypt</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description"
+    content="Mobileshop Is the Biggest Telecommunication Retail chain in Egypt since 2006. It is offering an extremely wide range of the best telecommunications & Accessories products, having expert and dedicated staff that are always ready to be of service to you.">
+  <meta name="keywords"
+    content="تاتش, تى, سوني, اتش, ام, بولارويد, iconz, بوك, بلاك, بي, بيري, تكنو, تك, apc, بريستيجيو, اي, اريكسون, vanson, ابل, إم, اسوس, ال, اى, انفينكس, pineng, أبو, تي, مايكروسوفت, موتورولا, لينوفو, كيو, كاندي, نوكيا, نيكست, ون, هونر, هواوي, هايسنس, كارد, فيليبس, سامسونج, زد, جي, جبرا, سكال, سي, فون, فودا, شاومى, سيكو, ويكو, oppo, sico, mobile, smartphone, cellphone, tablets, samsung, tecno, iphone, apple, ipad, vibe, asus, sony, lenovo, nokia, honor, huawei, Xiaomi, charger, cable, lgsmart, watch, bluetooth, power, bank, memory, sd, tv" />
+
+  <meta name="author" content="Bit68.com">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+
+  <meta property="og:site_name" content="Mobile Shop Egypt">
+  <meta property="og:title" content="Mobile Shop Egypt" />
+  <meta property="og:description"
+    content="Mobileshop Is the Biggest Telecommunication Retail chain in Egypt since 2006. It is offering an extremely wide range of the best telecommunications & Accessories products, having expert and dedicated staff that are always ready to be of service to you." />
+  <meta property="og:url" content="https://www.mobileshop.com.eg" />
+  <link rel="canonical" href="https://www.mobileshop.com.eg" />
+
+  <meta property="og:image" content="http://www.mobileshop.com.eg/assets/og.png" />
+
+  <meta name="robots" content="index, follow">
+  <meta name="referrer" content="unsafe-url">
+
+  <link rel="icon" href="assets/images/favicon.png" type="image/x-icon" />
+  <link rel="shortcut icon" href="assets/images/favicon.png" type="image/x-icon" />
+  <link href="https://fonts.googleapis.com/css?family=Slabo+27px" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css?family=Markazi+Text|Montserrat|Open+Sans|Cairo" rel="stylesheet">
+
+  <!-- Global site tag (gtag.js) - Google Analytics -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=UA-136874213-1"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+
+    function gtag() {
+      dataLayer.push(arguments);
+    }
+    gtag('js', new Date());
+
+    gtag('config', 'UA-136874213-1');
+
+  </script>
+
+<link rel="stylesheet" href="styles.cbd0bd3b88e86b3c0538.css"></head>
+
+<body>
+  <div class="loader-wrapper">
+    <div class="loader"></div>
+  </div>
+  <app-root></app-root>
+  <div id="color"></div>
+  </div>
+<script type="text/javascript" src="runtime.e0db4018ac3e5b2141b0.js"></script><script type="text/javascript" src="polyfills.23b58980b2e026efb81d.js"></script><script type="text/javascript" src="scripts.4f80be7a5a2f58e950df.js"></script><script type="text/javascript" src="main.83fd0e7439b883391577.js"></script></body>
+
+</html>

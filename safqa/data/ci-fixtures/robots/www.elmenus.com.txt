@@ -1,0 +1,183 @@
+#          _                                                              
+#     ___ | | _ __ ___    ___  _ __   _   _  ___     ___  ___   _ __ ___  
+#    / _ \| || '_ ` _ \  / _ \| '_ \ | | | |/ __|   / __|/ _ \ | '_ ` _ \ 
+#   |  __/| || | | | | ||  __/| | | || |_| |\__ \ _| (__| (_) || | | | | |
+#    \___||_||_| |_| |_| \___||_| |_| \__,_||___/(_)\___|\___/ |_| |_| |_|
+#                                                                       
+
+
+User-agent: Googlebot
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: Googlebot-Mobile
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: Mediapartners-Google
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: AdsBot-Google
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: bingbot
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: Slurp
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: ia_archiver
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: facebot
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: facebookexternalhit
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: Twitterbot
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: Yandex
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: YandexBot
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: SeznamBot
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: DuckDuckBot
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: Baiduspider
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: AhrefsBot
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: Applebot
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: SearchmetricsBot
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: SEMrushBot
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: AdsBot-Google-Mobile
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: msnbot
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /
+
+User-agent: *
+Disallow: /settings
+Disallow: /login
+Disallow: /access
+Disallow: /reset-password
+Disallow: /myorders
+Allow: /

@@ -1,0 +1,31 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /create-account/
+Disallow: /sign-in/
+Disallow: /search/
+Disallow: /*cart$
+Disallow: /*autoswitch
+
+Sitemap: https://www.mumzworld.com/media/sitemaps/en/sitemap_index.xml
+Sitemap: https://www.mumzworld.com/media/sitemaps/ar/sitemap_index.xml
+
+Sitemap: https://www.mumzworld.com/media/sitemaps/sa-en/sitemap_index.xml
+Sitemap: https://www.mumzworld.com/media/sitemaps/sa-ar/sitemap_index.xml
+
+Sitemap: https://www.mumzworld.com/media/sitemaps/bh-en/sitemap_index.xml
+Sitemap: https://www.mumzworld.com/media/sitemaps/bh-ar/sitemap_index.xml
+
+Sitemap: https://www.mumzworld.com/media/sitemaps/qa-en/sitemap_index.xml
+Sitemap: https://www.mumzworld.com/media/sitemaps/qa-ar/sitemap_index.xml
+
+Sitemap: https://www.mumzworld.com/media/sitemaps/jo-en/sitemap_index.xml
+Sitemap: https://www.mumzworld.com/media/sitemaps/jo-ar/sitemap_index.xml
+
+Sitemap: https://www.mumzworld.com/media/sitemaps/kw-en/sitemap_index.xml
+Sitemap: https://www.mumzworld.com/media/sitemaps/kw-ar/sitemap_index.xml
+
+Sitemap: https://www.mumzworld.com/media/sitemaps/om-en/sitemap_index.xml
+Sitemap: https://www.mumzworld.com/media/sitemaps/om-ar/sitemap_index.xml
+
+Sitemap: https://www.mumzworld.com/media/sitemaps/global-en/sitemap_index.xml
+Sitemap: https://www.mumzworld.com/media/sitemaps/global-ar/sitemap_index.xml

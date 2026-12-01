@@ -1,0 +1,70 @@
+User-agent: *
+
+Allow: /
+Disallow: /profile*
+Disallow: /en/profile*
+Disallow: /get-app
+Disallow: /reset-password
+Disallow: /complete-register
+Disallow: /cart*
+Disallow: /en/cart*
+Disallow: /cart/checkout*
+Disallow: /cdn-cgi/l/email-protection
+
+Crawl-delay: 5
+
+User-agent: AdsBot-Google
+Allow: /
+
+User-agent: Twitterbot
+Allow: /
+
+User-agent: bingbot
+Crawl-delay: 5
+
+User-agent: MJ12bot
+Disallow: /
+
+User-agent: AhrefsBot
+Disallow: /
+
+User-agent: DotBot
+Disallow: /
+
+User-agent: BLEXBot
+Disallow: /
+
+User-agent: Yandex
+Disallow: /
+
+User-agent: PetalBot
+Disallow: /
+
+User-agent: AspiegelBot
+Disallow: /
+
+User-agent: Baiduspider
+Disallow: /
+
+User-agent: Sogou
+Disallow: /
+
+User-agent: Exabot
+Disallow: /
+
+User-agent: SeznamBot
+Disallow: /
+
+User-agent: spbot
+Disallow: /
+
+User-agent: Mail.RU_Bot
+Disallow: /
+
+User-agent: MauiBot
+Disallow: /
+
+User-agent: EtaoSpider
+Disallow: /
+
+Sitemap: https://mobilemasr.com/sitemap.xml

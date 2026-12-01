@@ -1,0 +1,20 @@
+User-agent: *
+Disallow: /*/account$
+Disallow: /*/account/
+Disallow: /*/checkout$
+Disallow: /*/checkout/
+Disallow: /*/cart$
+Disallow: /*/login$
+Disallow: /*/orders/
+Disallow: /*/edit-order
+Disallow: /*/compare$
+Disallow: /*/vendor-dashboard$
+Disallow: /*/gift-cards/success
+Disallow: /*/auth/
+Disallow: /api/
+Disallow: /graphql
+
+Sitemap: https://mcprod.spinneys-egypt.com/media/en-sitemap.xml
+Sitemap: https://mcprod.spinneys-egypt.com/media/ar-sitemap.xml
+Sitemap: https://mcprod.spinneys-egypt.com/media/en-sitemap-1.xml
+Sitemap: https://mcprod.spinneys-egypt.com/media/ar-sitemap-1.xml

@@ -1,0 +1,74 @@
+User-agent: meta-externalads
+Crawl-delay: 10
+Disallow: /app/
+Disallow: /admineg.php
+Disallow: /login*
+Disallow: /ar/login-ar/
+Disallow: /register*
+Disallow: /customer*
+Disallow: /orders*
+Disallow: /cart*
+Disallow: /search*
+Disallow: /*dispatch=product_features.add_product*
+Disallow: /*dispatch=product_reviews.get_new_post_form*
+Disallow: /*dispatch=cls.extra_settings*
+Disallow: /*srsltid=*
+
+User-agent: *
+
+# General Disallows
+
+Disallow: /app/
+Disallow: /store_closed.html
+Disallow: /index.php/
+Disallow: /?=
+
+# Admin
+
+Disallow: /admineg.php
+
+# User Account
+
+Disallow: /login*
+Disallow: /ar/login-ar/
+Disallow: /register*
+Disallow: /customer*
+Disallow: /password*
+Disallow: /orders*
+
+# Shopping
+
+Disallow: /cart*
+Disallow: /compare*
+Disallow: /wishlist*
+
+# Heavy endpoints
+
+Disallow: /*dispatch=product_features.add_product*
+Disallow: /*dispatch=product_reviews.get_new_post_form*
+Disallow: /*dispatch=cls.extra_settings*
+Disallow: /*dispatch=pinta_facebook_feed*
+Disallow: /*dispatch=tags.view*
+Disallow: /*dispatch=auth*
+Disallow: /*dispatch=profiles*
+Disallow: /*dispatch=checkout*
+Disallow: /*dispatch=debugger*
+
+# Parameters
+
+Disallow: /*srsltid=*
+Disallow: /*filter*
+Disallow: /search*
+
+# Sitemaps
+
+Sitemap: https://egyptlaptop.com/sitemap.xml
+Sitemap: https://egyptlaptop.com/blog1.xml
+Sitemap: https://egyptlaptop.com/categories1.xml
+Sitemap: https://egyptlaptop.com/feature_variants1.xml
+Sitemap: https://egyptlaptop.com/images1.xml
+Sitemap: https://egyptlaptop.com/images2.xml
+Sitemap: https://egyptlaptop.com/images3.xml
+Sitemap: https://egyptlaptop.com/other_links1.xml
+Sitemap: https://egyptlaptop.com/pages1.xml
+Sitemap: https://egyptlaptop.com/products1.xml

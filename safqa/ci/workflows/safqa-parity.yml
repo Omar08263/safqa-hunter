@@ -1,0 +1,26 @@
+# Weekly/manual: our TypeScript ports vs the reference Python libraries, and the Splink linkage lane on the labeled pairs.
+# Network use: none (fixtures + saved robots files live in the repo). Free on public repos.
+name: safqa-parity
+on:
+  schedule: [{ cron: '30 3 * * 1' }]
+  workflow_dispatch: {}
+permissions: { contents: read }
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: safqa } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, package-manager-cache: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: npm ci
+      - run: pip install protego extruct splink pandas
+      - name: robots parity (Protego vs our RFC 9309 matcher)
+        run: python scripts/robots-parity.py data/ci-fixtures/robots
+      - name: extruct parity (extruct vs our extractor)
+        run: python scripts/extruct-parity.py data/ci-fixtures/html
+      - name: Splink on the labeled pairs (informational)
+        run: python scripts/splink_link.py --eval data/pairs.jsonl

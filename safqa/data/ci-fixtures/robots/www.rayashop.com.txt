@@ -1,0 +1,47 @@
+# ============================================================
+# RayaShop robots.txt — Final Production June 2026
+# ============================================================
+
+User-agent: *
+
+# Functional pages — no SEO value
+Disallow: /ar/checkout/
+Disallow: /en/checkout/
+Disallow: /ar/account/
+Disallow: /en/account/
+Disallow: /ar/cart/
+Disallow: /en/cart/
+Disallow: /ar/login/
+Disallow: /en/login/
+Disallow: /ar/seller-dashboard
+Disallow: /en/seller-dashboard
+
+# Internal search — infinite duplicates, never rankable
+Disallow: /ar/search/
+Disallow: /en/search/
+
+# Magento sort/display/pagination — zero SEO value
+Disallow: /*?dir=
+Disallow: /*?mode=
+Disallow: /*?limit=
+Disallow: /*?order=
+Disallow: /*?p=
+Disallow: /*?q=
+Disallow: /?___store=
+Disallow: /?___from_store=
+
+# Custom attribute filters (mob_memory_internal, ref_inverter, bm_speeds etc.)
+# NOT blocked here — handled via canonical tags in Magento instead.
+# Magento Admin: Stores → Config → Catalog → SEO →
+# "Use Canonical Link Meta Tag for Category Pages" = Yes
+# This covers all 739 filters automatically with one setting.
+
+# Brand filter pages — allow and index (SEO value)
+Allow: /*?brand=
+
+# Seasonal campaigns — crawlable while UI updates
+# noindex tag added on each page directly instead
+
+# Sitemaps
+Sitemap: https://www.rayashop.com/ar-sitemap.xml
+Sitemap: https://www.rayashop.com/en-sitemap.xml

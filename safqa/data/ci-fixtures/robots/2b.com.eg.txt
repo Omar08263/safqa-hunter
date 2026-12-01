@@ -1,0 +1,113 @@
+# =================================================
+# 1. AI & Scraper Blocking
+# =================================================
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: Applebot-Extended
+User-agent: FacebookBot
+Disallow: /
+
+# =================================================
+# 2. General Rules (Googlebot, Bing, etc.)
+# =================================================
+User-agent: *
+
+# --- Allow Resources (Critical for Core Web Vitals) ---
+Allow: /*.js$
+Allow: /*.css$
+Allow: /*.png$
+Allow: /*.jpg$
+Allow: /*.jpeg$
+Allow: /*.gif$
+Allow: /*.webp$
+Allow: /*.svg$
+Allow: /*.woff$
+Allow: /*.woff2$
+Allow: /media/
+Allow: /static/
+
+# --- Security & Core System Directories ---
+Disallow: /app/
+Disallow: /bin/
+Disallow: /dev/
+Disallow: /staging/
+Disallow: /lib/
+Disallow: /phpserver/
+Disallow: /pkginfo/
+Disallow: /report/
+Disallow: /setup/
+Disallow: /pub/setup/
+Disallow: /user/
+Disallow: /var/
+Disallow: /vendor/
+Disallow: /index.php/
+Disallow: /cgi-bin/
+Disallow: /cdn-cgi/
+Disallow: /errors/
+
+# --- Media Player, Video Streams & Uploads (Fix 404 Issues) ---
+Disallow: /*.m3u8
+Disallow: /upload/
+Disallow: /*vwm-player*
+Disallow: /*player_id*
+Disallow: /*seek_to_start_number*
+
+# =================================================
+# 3. Filter Pages Blocking
+# =================================================
+# Layered-navigation filters, sorting and tracking parameters on
+# category/product pages (brand, stores, color, ram, display, processor,
+# washing_capacity, item_class_name, price, product_list_*, _=timestamp, utm_*, ...).
+# Clean category/product URLs stay crawlable. Pagination (?p=N) stays crawlable
+# only when it is the only parameter.
+Disallow: /*.html?
+Allow: /*.html?p=
+Disallow: /*.html?p=*&
+
+# Same parameters on the home pages and other non-.html URLs
+Disallow: /*?*brand=
+Disallow: /*?*stores=
+Disallow: /*?*color=
+Disallow: /*?*price=
+Disallow: /*?*product_list_
+Disallow: /*?*_=
+
+# Filter/AJAX endpoints that should never be crawled
+Disallow: /*/page_cache/block/render/
+Disallow: /*/amasty_xsearch/
+Disallow: /*/ammostviewed/
+Disallow: /*/weltpixel_ga4/
+
+# =================================================
+# 4. Transactional & User Areas
+# =================================================
+Disallow: /*/checkout/
+Disallow: /*/customer/
+Disallow: /*/sales/
+Disallow: /*/review/
+Disallow: /*/wishlist/
+Disallow: /*/catalog/product/view/
+Disallow: /*/catalog/category/view/
+Disallow: /*/catalogsearch/
+Disallow: /*/sendfriend/
+Disallow: /*/newsletter/
+
+# =================================================
+# 5. Ad Bots (Google Ads Requirements)
+# =================================================
+User-agent: AdsBot-Google
+User-agent: AdsBot-Google-Mobile
+User-agent: AdsBot-Google-Mobile-Apps
+Allow: /
+Disallow: /app/
+Disallow: /bin/
+Disallow: /var/
+Disallow: /checkout/
+Disallow: /customer/
+
+# =================================================
+# 6. Sitemaps
+# =================================================
+Sitemap: https://2b.com.eg/en_sitemap.xml
+Sitemap: https://2b.com.eg/ar_sitemap.xml
+

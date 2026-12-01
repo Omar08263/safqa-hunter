@@ -1,0 +1,159 @@
+# Date: 08/28/2026
+
+# ===== GOOGLE CRAWLERS - PRIORITY TIER =====
+# Don't Disallow /dist/ for products / content attributes and */dp/
+User-agent: Googlebot
+User-agent: Storebot-Google
+User-agent: Googlebot-Image
+User-agent: Googlebot-Shopping
+User-agent: Googlebot-News
+User-agent: Googlebot-Video
+User-agent: AdsBot-Google
+User-agent: AdsBot-Google-Mobile
+Allow: /
+Allow: /kw-ar/dp/*
+Allow: /kw-en/dp/*
+Disallow: /akeneo-prod/
+Disallow: /api/
+Disallow: /productdescription/
+Disallow: /sa-en/productdescription/
+Disallow: /qa-en/productdescription/
+Disallow: /ae-en/productdescription/
+Disallow: /bh-en/productdescription/
+Disallow: /kw-en/productdescription/
+Disallow: /sa-ar/productdescription/
+Disallow: /qa-ar/productdescription/
+Disallow: /ae-ar/productdescription/
+Disallow: /bh-ar/productdescription/
+Disallow: /kw-ar/productdescription/
+Crawl-delay: 0.2
+
+#====Block SubCategory====
+Disallow: /kw-ar/*/*
+Disallow: /kw-en/*/*
+
+# ===== ALL OTHER CRAWLERS =====
+# Don't Disallow /dist/ for products / content attributes
+User-agent: Bingbot
+User-agent: YandexBot
+User-agent: Baiduspider
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: anthropic-ai
+User-agent: Claude-Web
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: PerplexityBot
+User-agent: YouBot
+User-agent: Applebot-Extended
+User-agent: facebookexternalhit
+User-agent: Twitterbot
+User-agent: LinkedInBot
+User-agent: WhatsApp
+User-agent: *bot*
+Allow: /
+Disallow: /akeneo-prod/
+Disallow: /api/
+Disallow: /productdescription/
+Disallow: /sa-en/productdescription/
+Disallow: /qa-en/productdescription/
+Disallow: /ae-en/productdescription/
+Disallow: /bh-en/productdescription/
+Disallow: /kw-en/productdescription/
+Disallow: /sa-ar/productdescription/
+Disallow: /qa-ar/productdescription/
+Disallow: /ae-ar/productdescription/
+Disallow: /bh-ar/productdescription/
+Disallow: /kw-ar/productdescription/
+Disallow: /dp/*
+Disallow: /sa-en/dp/*
+Disallow: /ae-en/dp/*
+Disallow: /ae-ar/dp/*
+Disallow: /qa-en/dp/*
+Disallow: /qa-ar/dp/*
+Disallow: /bh-en/dp/*
+Disallow: /bh-ar/dp/*
+Disallow: /kw-en/dp/*
+Disallow: /kw-ar/dp/*
+Crawl-delay: 1
+
+#====Block SubCategory====
+Disallow: /kw-ar/*/*
+Disallow: /kw-en/*/*
+
+
+# ===== BLOCKED CRAWLERS =====
+User-agent: CCBot
+User-agent: AI2Bot
+User-agent: SemrushBot
+User-agent: AhrefsBot
+User-agent: MJ12bot
+User-agent: DotBot
+User-agent: ScoutJet
+User-agent: BLEXBot
+User-agent: Bytespider
+User-agent: Omgilibot
+User-agent: ImagesiftBot
+User-agent: Diffbot
+User-agent: cohere-ai
+User-agent: PriceGrabber
+User-agent: Shopping.com
+User-agent: Shopzilla
+User-agent: Nextag
+User-agent: PriceSpy
+User-agent: Shopbot
+User-agent: magpie-crawler
+User-agent: webz-bot
+User-agent: DataForSeoBot
+User-agent: Priceonomics
+Disallow: /
+
+# ===== DEFAULT FOR ALL OTHER AGENTS =====
+# Don't Disallow /dist/ for products / content attributes
+User-agent: *
+Allow: /
+Disallow: /akeneo-prod/
+Disallow: /api/
+Disallow: /productdescription/
+Disallow: /sa-en/productdescription/
+Disallow: /qa-en/productdescription/
+Disallow: /ae-en/productdescription/
+Disallow: /bh-en/productdescription/
+Disallow: /kw-en/productdescription/
+Disallow: /sa-ar/productdescription/
+Disallow: /qa-ar/productdescription/
+Disallow: /ae-ar/productdescription/
+Disallow: /bh-ar/productdescription/
+Disallow: /kw-ar/productdescription/
+Disallow: /dp/*
+Disallow: /sa-en/dp/*
+Disallow: /ae-en/dp/*
+Disallow: /ae-ar/dp/*
+Disallow: /qa-en/dp/*
+Disallow: /qa-ar/dp/*
+Disallow: /bh-en/dp/*
+Disallow: /bh-ar/dp/*
+Disallow: /kw-en/dp/*
+Disallow: /kw-ar/dp/*
+Crawl-delay: 1
+
+#====Block SubCategory====
+Disallow: /kw-ar/*/*
+Disallow: /kw-en/*/*
+
+
+# ===== SITEMAPS =====
+Sitemap: https://www.jarir.com/sitemap_sa_ar.xml
+Sitemap: https://www.jarir.com/sa-en/sitemap_sa_en.xml
+Sitemap: https://www.jarir.com/qa-ar/sitemap_qa_ar.xml
+Sitemap: https://www.jarir.com/qa-en/sitemap_qa_en.xml
+Sitemap: https://www.jarir.com/kw-ar/sitemap_kw_ar.xml
+Sitemap: https://www.jarir.com/kw-en/sitemap_kw_en.xml
+Sitemap: https://www.jarir.com/ae-ar/sitemap_ae_ar.xml
+Sitemap: https://www.jarir.com/ae-en/sitemap_ae_en.xml
+Sitemap: https://www.jarir.com/bh-ar/sitemap_bh_ar.xml
+Sitemap: https://www.jarir.com/bh-en/sitemap_bh_en.xml
+
+# ===== CANONICAL DOMAIN =====
+Host: https://www.jarir.com

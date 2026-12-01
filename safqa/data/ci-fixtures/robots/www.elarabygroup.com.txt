@@ -1,0 +1,142 @@
+User-agent: Googlebot
+
+Disallow:
+
+ 
+
+User-agent: Googlebot-image
+
+Disallow:
+
+ 
+
+User-agent: AdsBot-Google
+
+Disallow:
+
+ 
+
+User-agent: FeedFetcher-Google
+
+Disallow:
+
+ 
+
+User-agent: Storebot-Google
+
+Disallow:
+
+ 
+
+User-agent: *
+
+Allow: /media/
+
+Allow: /static/
+
+ 
+
+ 
+
+## --- STANDARD MAGENTO FOLDER CLOSURES ---
+
+Disallow: /customer/account/login/referer/
+
+Disallow: /catalog/product_compare/
+
+Disallow: /catalog/category/view/
+
+Disallow: /catalog/product/view/
+
+Disallow: /catalog/product/gallery/
+
+Disallow: /customer/
+
+Disallow: /checkout/
+
+Disallow: /catalogsearch/
+
+Disallow: /wishlist/
+
+Disallow: /newsletter/
+
+Disallow: /review/
+
+Disallow: /sendfriend/
+
+Disallow: /tag/
+
+Disallow: /poll/
+
+Disallow: /control/
+
+Disallow: /customize/
+
+Disallow: /magemonitor/
+
+Disallow: /syanas/create/
+
+Disallow: /index.php/admin/admin/sales_order/
+
+Disallow: /elarabym2adminpanel/admin
+
+Disallow: /missing_orders.php
+
+Disallow: /?standalone=
+
+ 
+
+## --- PARAMETER & QUERY STRING CONTAINMENT ---
+
+Disallow: /*?SID=
+
+Disallow: /*?limit=
+
+Disallow: /*?dir=
+
+Disallow: /*?mode=
+
+Disallow: /*?p=
+
+Disallow: /*?___store=
+
+Disallow: /*&___store=
+
+Disallow: /*.php$
+
+Disallow: /*?fbclid=*
+
+Disallow: /?_x_tr_sl=ar&_x_tr_tl=en&_x_tr_hl=en&_x_tr_pto=sc
+
+Disallow: /?&_x_tr_tl=
+
+Disallow: /?&_x_tr_hl=
+
+Disallow: /?&_x_tr_pto=
+
+Disallow: /?tv_type=
+
+Disallow: /?hl=
+
+Disallow: /?watchband=
+
+Disallow: /?water_resistant=
+
+Disallow: /?manufacturer=
+
+Disallow: /?size=
+
+Disallow: /?colors=
+
+Disallow: /?watchcollection=
+
+ 
+
+User-agent: AhrefsBot
+
+Disallow: /
+
+
+Sitemap: https://www.elarabygroup.com/pub/media/sitemap/ar.xml
+
+Sitemap: https://www.elarabygroup.com/pub/media/sitemap/en.xml

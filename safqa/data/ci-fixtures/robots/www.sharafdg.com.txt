@@ -1,0 +1,14 @@
+User-agent: *
+Disallow: /wp-admin/
+Disallow: /checkout/addArticle/sAdd/
+Disallow: ?post_type
+Disallow: detail/index
+Disallow: ?wc-
+Disallow: shopware.php
+Disallow: note/add/
+Disallow: search/index/sSearch/
+Disallow: /dummy/
+
+
+Sitemap: https://uae.sharafdg.com/uae-sitemap.xml
+Sitemap: https://uae.sharafdg.com/sitemap.xml

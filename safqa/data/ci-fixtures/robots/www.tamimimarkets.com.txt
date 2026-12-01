@@ -1,0 +1,16 @@
+User-Agent: *
+Allow: /
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /checkout
+Disallow: /cart
+Disallow: /wishlists
+Disallow: /order-status
+Disallow: /order-track
+Disallow: /extra-payment-status
+Disallow: /verify-email
+Disallow: /maintenance
+Disallow: /*undefined*
+
+Sitemap: https://www.tamimimarkets.com/sitemap.xml

@@ -1,0 +1,29 @@
+#blog
+User-agent: *
+Disallow: /blog/wp-admin/
+Allow: /blog/wp-admin/admin-ajax.php
+Disallow: /blog/author/
+Disallow: /blog/*s=*
+
+#store
+User-agent: *
+Disallow: /eg-ar/cart
+Disallow: /eg-en
+Disallow: /sa-ar/cart
+Disallow: /sa-en
+Disallow: /index.php
+Disallow: /*?
+Disallow: /*/waffar
+Disallow: /*/waffarProduct
+
+
+#store
+user-agent:facebookexternalhit
+allow: /eg-en
+
+#test
+User-agent: *
+Disallow: /qweasd
+
+#sitemap
+sitemap:https://chefaa.com/eg-ar/sitemap_index.xml
