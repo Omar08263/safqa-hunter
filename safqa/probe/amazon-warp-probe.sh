@@ -71,6 +71,7 @@ else echo 'no /b?node= link in mobile p1'; fi
 echo '--- impit desktop /s through WARP ---'
 node probe/impit-warp.mjs $P1 2>&1 | tee "$OUT/impit-desktop.txt" || echo 'impit test failed'
 
+if [ "${ESCALATE:-1}" = 1 ]; then
 echo '--- max safe pace per IP: escalation on identity 1 (20 req/step, mobile search) ---'
 KW=(iphone samsung laptop shoes watch headphones tv fridge washing machine air fryer perfume sneakers)
 SAFE_PACE=''
@@ -104,4 +105,12 @@ if [ -n "$SAFE_PACE" ] && [ "$IDENTITIES" -ge 2 ]; then
   done
   echo "control identity2: ok=$ok bad=$bad"
 fi
+fi
+echo '--- noon via WARP (identity 1) ---'
+st=$(fetch $P1 'https://www.noon.com/egypt-en/search/?q=iphone' "$OUT/noon-curl.html" "$DUA")
+echo "noon egypt-en curl: status=$st bytes=$(stat -c%s "$OUT/noon-curl.html" 2>/dev/null || echo 0) EGP=$(count 'EGP' "$OUT/noon-curl.html") AED=$(count 'AED' "$OUT/noon-curl.html") cards=$(count 'plp-product-box' "$OUT/noon-curl.html")"
+node probe/impit-noon.mjs $P1 2>&1 | tee "$OUT/impit-noon.txt" || echo 'impit noon test failed'
+echo '--- noon API hints in HTML ---'
+grep -oE 'https://www\.noon\.com/_svc/[^" ]+' "$OUT/noon-curl.html" 2>/dev/null | sort -u | head -5 || true
+grep -oE '"(apiUrl|baseUrl|endpoint)":"[^"]+"' "$OUT/noon-curl.html" 2>/dev/null | sort -u | head -5 || true
 echo '=== PROBE COMPLETE ==='

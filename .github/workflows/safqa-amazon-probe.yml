@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       identities: { description: 'WARP identities to register', required: false, default: '8' }
+      escalate: { description: 'run max-safe-pace escalation (1/0)', required: false, default: '1' }
 concurrency: { group: safqa-amazon-probe, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
@@ -33,6 +34,7 @@ jobs:
       - name: amazon warp probe
         env:
           IDENTITIES: ${{ inputs.identities }}
+          ESCALATE: ${{ inputs.escalate }}
         run: bash probe/amazon-warp-probe.sh 2>&1 | tee probe.log
       - uses: actions/upload-artifact@v4
         if: always()
