@@ -6,9 +6,7 @@ name: safqa-amazon-probe
 on:
   workflow_dispatch:
     inputs:
-      identities: { description: 'WARP identities to register', required: false, default: '2' }
-      pace_ms: { description: 'rate-probe pace between requests (ms)', required: false, default: '2500' }
-      requests: { description: 'rate-probe request count (identity 1, mobile search)', required: false, default: '30' }
+      identities: { description: 'WARP identities to register', required: false, default: '8' }
 concurrency: { group: safqa-amazon-probe, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
@@ -35,8 +33,6 @@ jobs:
       - name: amazon warp probe
         env:
           IDENTITIES: ${{ inputs.identities }}
-          PACE_MS: ${{ inputs.pace_ms }}
-          REQUESTS: ${{ inputs.requests }}
         run: bash probe/amazon-warp-probe.sh 2>&1 | tee probe.log
       - uses: actions/upload-artifact@v4
         if: always()
