@@ -116,7 +116,8 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
   if (s.kind !== 'sitemap') {
     const feedPath = s.kind === 'shopify' ? '/products.json' : s.kind === 'woocommerce' ? '/wp-json/wc/store/v1/products' : s.kind === 'nooneg' ? '/egypt-en/search/' : '/s';
     if (!robots.allowed(s.base + feedPath)) return done('robots', `${feedPath} disallowed`);
-    const feed = s.kind === 'shopify' ? shopify(s.base, s.maxPages) : s.kind === 'woocommerce' ? woocommerce(s.base, s.maxPages) : s.kind === 'nooneg' ? noonEg(s.maxPages) : amazonSearch(s.maxPages);
+    const pages = Math.min(o.max ?? s.maxPages, s.maxPages); // --max bounds feed depth too (rate proofs, smoke runs)
+    const feed = s.kind === 'shopify' ? shopify(s.base, pages) : s.kind === 'woocommerce' ? woocommerce(s.base, pages) : s.kind === 'nooneg' ? noonEg(pages) : amazonSearch(pages);
     try { for await (const it of feed) { run.fetched++; if (!(await accept(it))) break; } }
     catch (e) {
       const status = (e as { status?: number }).status; const ra = (e as { retryAfterMs?: number | null }).retryAfterMs;

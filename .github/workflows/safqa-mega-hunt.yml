@@ -10,6 +10,7 @@ on:
     inputs:
       dry: { description: 'dry run (no writes; output as artifact)', type: boolean, default: false }
       stores: { description: 'comma-separated store ids (default: noon,amazon-eg)', required: false, default: 'noon,amazon-eg' }
+      max: { description: 'max pages per seed (default: per-store)', required: false, default: '' }
 concurrency: { group: safqa-hunt, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
@@ -38,10 +39,12 @@ jobs:
           SAFQA_HEAL_LLM: ${{ vars.SAFQA_HEAL_LLM }}
           DRY: ${{ inputs.dry }}
           STORES: ${{ inputs.stores }}
+          MAX: ${{ inputs.max }}
         run: |
           set -o pipefail
           mkdir -p out
           ARGS="--stores ${STORES:-noon,amazon-eg}"
+          [ -n "$MAX" ] && ARGS="$ARGS --max $MAX"
           [ "$DRY" = "true" ] && ARGS="$ARGS --dry"
           npx tsx src/cli.ts hunt $ARGS 2>&1 | tee out/hunt.log
       - uses: actions/cache/save@v4
