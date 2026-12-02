@@ -57,7 +57,7 @@ export async function getPlan(store: string) {
   const target = sinkTarget(store);
   if (!target.token) return [];
   const r = await fetch(`${target.api}/api/v5/hunter/plan?store=${encodeURIComponent(store)}&limit=300`, { headers: { authorization: `Bearer ${target.token}` } }).catch(() => null);
-  return r?.ok ? ((await r.json()) as { urls: { url: string; heat: number; checked_at: string | null; watchers: number }[] }).urls : [];
+  return r?.ok ? ((await r.json()) as { urls: { url: string; heat: number; checked_at: string | null; watchers: number; price?: number | null }[] }).urls : [];
 }
 export async function heal(host: string, title: string, candidates: { cls: string; text: string }[]) {
   if (!TOKEN || !candidates.length) return null;

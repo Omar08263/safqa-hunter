@@ -284,18 +284,33 @@ export function selectTargets(stores?: string[], kinds?: string[]) {
 
 export async function hunt(o: { stores?: string[]; kinds?: string[]; max?: number; dry: boolean; minRoom?: number }) {
   const st = loadState();
-  const budget = o.dry ? null : await getBudget();
-  const room = budget ? budget.bgCap - budget.used : Infinity;
-  const tight = !o.dry && room < TIGHT_ROOM; // tight budget: no plan reads, no report writes
-  if (!o.dry && (!budget || budget.exhausted || room < (o.minRoom ?? MIN_ROOM))) {
-    const r = { at: new Date().toISOString(), status: 'skipped', reason: !budget ? 'Safqa API budget endpoint failed (API down or D1 daily quota exhausted); nothing was hunted' : budget.exhausted ? 'D1 daily quota exhausted; waiting for 00:00 UTC reset' : `write budget too low (${budget.used} / ${budget.bgCap})` };
-    plog.warn({ run: r }, 'hunt skipped'); console.log(JSON.stringify(r)); if (budget && !budget.exhausted) await report(r); return r;
-  }
   // Stores are different hosts, so they hunt in parallel: the per-host delay still applies to every host,
   // and the shared D1 write budget is enforced server-side per batch (each sink stops on its budget flag).
   const targets = selectTargets(o.stores, o.kinds);
+  // Per-shard budget gate (2026-12-02): heavy stores write to the second shard with its own daily
+  // budget, so a low MAIN budget must not skip a shard-only hunt (and vice versa). A group is
+  // blocked when its budget fetch fails, is exhausted, or has < MIN_ROOM rows left.
+  let activeTargets = targets;
+  let tight = false;
+  if (!o.dry) {
+    const needMain = targets.some((t) => !isShardStore(t.id));
+    const needShard = targets.some((t) => isShardStore(t.id));
+    const [mb, sb] = await Promise.all([needMain ? getBudget() : null, needShard ? getBudget(SHARD_API) : null]);
+    const blocked = (b: Awaited<ReturnType<typeof getBudget>>) => !b || b.exhausted || (b.bgCap - b.used) < (o.minRoom ?? MIN_ROOM);
+    const mainBlocked = needMain && blocked(mb);
+    const shardBlocked = needShard && blocked(sb);
+    activeTargets = targets.filter((t) => (isShardStore(t.id) ? !shardBlocked : !mainBlocked));
+    const rooms = [needMain && !mainBlocked ? mb!.bgCap - mb!.used : Infinity, needShard && !shardBlocked ? sb!.bgCap - sb!.used : Infinity];
+    tight = Math.min(...rooms) < TIGHT_ROOM; // tight budget: no plan reads, no report writes
+    if (!activeTargets.length) {
+      const fmt = (name: string, b: Awaited<ReturnType<typeof getBudget>>) => b ? `${name} ${b.used}/${b.bgCap}${b.exhausted ? ' exhausted' : ''}` : `${name} budget endpoint failed`;
+      const r = { at: new Date().toISOString(), status: 'skipped', reason: `write budget too low (${[needMain ? fmt('main', mb) : '', needShard ? fmt('shard', sb) : ''].filter(Boolean).join(', ')})` };
+      plog.warn({ run: r }, 'hunt skipped'); console.log(JSON.stringify(r)); await report(r).catch(() => undefined); return r;
+    }
+    if (activeTargets.length < targets.length) plog.warn({ skippedStores: targets.filter((t) => !activeTargets.includes(t)).map((t) => t.id) }, 'stores skipped: their shard budget is low');
+  }
   const llmBudget = new HealLlmBudget(); // one shared ≤30-call budget for the whole run
-  const runs: StoreRun[] = await Promise.all(targets.map(async (s) => {
+  const runs: StoreRun[] = await Promise.all(activeTargets.map(async (s) => {
     try { return await huntStore(s, st, { ...o, tight, llmBudget }); } catch (e) { return { store: s.id, status: 'error', note: String(e).slice(0, 200), candidates: 0, queued: 0, fetched: 0, extracted: 0, healed: 0, unchanged: 0, ms: 0 } as StoreRun; }
   }));
   await closeBrowser();

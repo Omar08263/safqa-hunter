@@ -1,0 +1,67 @@
+# Instant lane: stateless re-check of the hottest known product URLs every ~60 s inside a
+# short job, so a price drop is caught within one cycle instead of the hourly batch hunts.
+# Public repo = free Actions minutes. Delta-only: unchanged prices cost zero D1 writes.
+name: safqa-hot-lane
+on:
+  schedule:
+    - cron: '*/5 * * * *'   # Actions minimum granularity; the job loops 60 s cycles internally
+  workflow_dispatch:
+    inputs:
+      minutes: { description: 'loop duration in minutes', required: false, default: '4' }
+      per_store: { description: 'hot URLs per store per cycle', required: false, default: '20' }
+      dry: { description: 'dry run (no writes)', type: boolean, default: false }
+      identities: { description: 'WARP identities for noon/amazon pages', required: false, default: '4' }
+concurrency: { group: safqa-hot, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  hot-lane:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults: { run: { working-directory: safqa } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, package-manager-cache: false }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: 'safqa-npm-${{ hashFiles(''safqa/package-lock.json'') }}'
+          restore-keys: 'safqa-npm-'
+      - run: npm ci || npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/usque-bin
+          key: 'safqa-usque-v4.2.1'
+      - name: warp egress pool (usque identities)
+        env:
+          IDENTITIES: ${{ inputs.identities }}
+        run: |
+          set -u
+          N=${IDENTITIES:-4}
+          if [ "$N" = "0" ]; then echo 'SAFQA_MEGA_PROXIES=' >> "$GITHUB_ENV"; exit 0; fi
+          mkdir -p ~/.cache/usque-bin
+          if [ ! -x ~/.cache/usque-bin/usque ]; then
+            curl -sL -o /tmp/usque.zip https://github.com/Diniboy1123/usque/releases/download/v4.2.1/usque_4.2.1_linux_amd64.zip
+            unzip -o -q /tmp/usque.zip -d ~/.cache/usque-bin && chmod +x ~/.cache/usque-bin/usque
+          fi
+          USQUE=~/.cache/usque-bin/usque
+          PROXIES=''
+          for i in $(seq 1 "$N"); do
+            port=$((40000 + i - 1)); dir=/tmp/usque-id$i; mkdir -p "$dir"
+            (cd "$dir" && "$USQUE" register -a -c config.json >/dev/null 2>&1) || { echo "identity $i register failed — skipped"; continue; }
+            (cd "$dir" && nohup "$USQUE" socks -c config.json -p "$port" >/tmp/usque$i.log 2>&1 &)
+            ok=''
+            for t in $(seq 1 25); do
+              if curl -s --max-time 5 -x "socks5h://127.0.0.1:$port" https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | grep -q '^warp=on'; then ok=1; break; fi
+              sleep 1
+            done
+            if [ -n "$ok" ]; then PROXIES="${PROXIES:+$PROXIES,}socks5://127.0.0.1:$port"; echo "identity $i up on $port"; else echo "identity $i tunnel failed — skipped"; fi
+          done
+          echo "SAFQA_MEGA_PROXIES=$PROXIES" >> "$GITHUB_ENV"
+      - name: hot lane
+        env:
+          SAFQA_HUNTER_TOKEN: ${{ secrets.SAFQA_HUNTER_TOKEN }}
+          SAFQA_SHARD_TOKEN: ${{ secrets.SAFQA_SHARD_TOKEN }}
+          TURSO_DB_TOKEN: ${{ secrets.TURSO_DB_TOKEN }}
+          TURSO_DB_URL: ${{ vars.TURSO_DB_URL }}
+        run: npx tsx src/cli.ts hot --minutes "${{ inputs.minutes || '4' }}" --per-store "${{ inputs.per_store || '20' }}" ${{ inputs.dry && '--dry' || '' }}

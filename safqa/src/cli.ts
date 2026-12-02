@@ -11,6 +11,7 @@ import { politeFetch } from './http.ts';
 import { hunt } from './hunt.ts';
 import { loadRobots } from './robots.ts';
 import { getBudget } from './sink.ts';
+import { hotLane } from './hot.ts';
 import { fakeEmbedder, runMatch } from './match/run-match.ts';
 import { loadEmbedder, type ModelId } from './match/embed.ts';
 
@@ -58,6 +59,10 @@ if (cmd === 'hunt') {
     if (sr.some((x) => x.status === 'error')) { console.error('hunt failed: no store succeeded and at least one threw (real fault — see health.json)'); process.exit(4); }
     console.error('hunt completed: every store refused (operational, not a failure — see health.json)');
   }
+} else if (cmd === 'hot') {
+  if (!args.includes('--dry') && !TOKEN) { console.error('SAFQA_HUNTER_TOKEN is not set: refusing a real hot lane. Set the secret, or run with --dry.'); process.exit(2); }
+  const t = await hotLane({ minutes: Number(opt('minutes')) || 4, perStore: Number(opt('per-store')) || 20, dry: args.includes('--dry'), stores: opt('stores')?.split(',').filter(Boolean) });
+  console.log(JSON.stringify({ hot: t }));
 } else if (cmd === 'probe' && args[1]) await probe(args[1]);
 else if (cmd === 'budget') console.log(JSON.stringify({ main: await getBudget(), shard: await getBudget(SHARD_API) }, null, 2));
 else if (cmd === 'match') {

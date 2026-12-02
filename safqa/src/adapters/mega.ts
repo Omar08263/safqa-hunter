@@ -292,7 +292,11 @@ export function parseNoonEg(html: string): Item[] {
  *  Both env-tunable (SAFQA_NOON_DELAY_MS / SAFQA_AMAZON_DELAY_MS) so a measured change needs no code. */
 const envMs = (name: string, dflt: number) => { const n = Number(process.env[name]); return Number.isFinite(n) && n >= 250 ? n : dflt; };
 const NOON_DELAY_MS = envMs('SAFQA_NOON_DELAY_MS', 2500);
-const AMAZON_DELAY_MS = envMs('SAFQA_AMAZON_DELAY_MS', 1000);
+// Amazon safe pace per identity (research 2026-12-02, 16 sources): 1 request per 2-5 s sustained;
+// faster bursts trigger CAPTCHA after 10-20 requests and 24-72 h bans after repeated failures.
+// 2500 ms = 1,440 pages/h/identity x ~38 items ≈ 54k products/h/identity — the pool scales by
+// adding identities, never by speeding one up.
+const AMAZON_DELAY_MS = envMs('SAFQA_AMAZON_DELAY_MS', 2500);
 
 /** Seed walkers over the egress pool: each walker is bound to one proxy (one IP, own pace/session).
  *  A refusal/challenge/transport failure kills ONLY that proxy's walkers; the store is refused only
