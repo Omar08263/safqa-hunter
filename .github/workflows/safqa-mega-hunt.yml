@@ -1,0 +1,59 @@
+# Mega-fetch cadence (Omar's order 2026-12-02): Noon catalog API + Amazon EG search, EVERY HOUR.
+# Noon API pace proven ~130k items/hour from Actions (probe 46806069077); writes stay delta-only and
+# budget-gated by the Worker (bgCap), so fetch volume never kills the D1 quota. Same concurrency
+# group as the other hunts so state saves never race. Additive: daily + feed hunts unchanged.
+name: safqa-mega-hunt
+on:
+  schedule:
+    - cron: '5 * * * *'   # every hour at :05 UTC
+  workflow_dispatch:
+    inputs:
+      dry: { description: 'dry run (no writes; output as artifact)', type: boolean, default: false }
+      stores: { description: 'comma-separated store ids (default: noon,amazon-eg)', required: false, default: 'noon,amazon-eg' }
+concurrency: { group: safqa-hunt, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  mega-hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    defaults: { run: { working-directory: safqa } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, package-manager-cache: false }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: 'safqa-npm-${{ hashFiles(''safqa/package-lock.json'') }}'
+          restore-keys: 'safqa-npm-'
+      - run: npm ci || npm ci
+      - uses: actions/cache/restore@v4
+        with: { path: safqa/state, key: 'safqa-state-${{ github.run_id }}', restore-keys: 'safqa-state-' }
+      - name: mega hunt (noon + amazon-eg)
+        env:
+          SAFQA_HUNTER_TOKEN: ${{ secrets.SAFQA_HUNTER_TOKEN }}
+          SAFQA_LLM_API_KEY: ${{ secrets.SAFQA_LLM_API_KEY }}
+          SAFQA_LLM_BASE_URL: ${{ vars.SAFQA_LLM_BASE_URL }}
+          SAFQA_LLM_MODEL: ${{ vars.SAFQA_LLM_MODEL }}
+          SAFQA_HEAL_LLM: ${{ vars.SAFQA_HEAL_LLM }}
+          DRY: ${{ inputs.dry }}
+          STORES: ${{ inputs.stores }}
+        run: |
+          set -o pipefail
+          mkdir -p out
+          ARGS="--stores ${STORES:-noon,amazon-eg}"
+          [ "$DRY" = "true" ] && ARGS="$ARGS --dry"
+          npx tsx src/cli.ts hunt $ARGS 2>&1 | tee out/hunt.log
+      - uses: actions/cache/save@v4
+        if: always()
+        with: { path: safqa/state, key: 'safqa-state-${{ github.run_id }}' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 'mega-hunt-${{ github.run_id }}'
+          path: |
+            safqa/out/health.json
+            safqa/out/*.jsonl
+            safqa/out/hunt.log
+          retention-days: 7
+          if-no-files-found: ignore

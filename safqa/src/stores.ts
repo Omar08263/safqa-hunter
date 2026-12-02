@@ -1,7 +1,7 @@
 // Store adapters. kind: 'sitemap' = robots-listed sitemap + schema.org JSON-LD on product pages;
 // 'shopify' / 'woocommerce' = the store's public catalogue feed. Disabled stores carry the reason.
 export interface Store {
-  id: string; base: string; kind: 'sitemap' | 'shopify' | 'woocommerce';
+  id: string; base: string; kind: 'sitemap' | 'shopify' | 'woocommerce' | 'noonapi' | 'amazonsearch';
   sitemaps?: string[]; product?: RegExp; preferLang?: string; maxPages: number; disabled?: string;
 }
 export const STORES: Store[] = [
@@ -56,7 +56,9 @@ export const STORES: Store[] = [
   { id: 'gourmet', base: 'https://gourmetegypt.com', kind: 'sitemap', sitemaps: ['https://gourmetegypt.com/sitemap.xml'], product: /\/[^/]+\/[^/]+$/, maxPages: 100 },
   // Explicit refusals (probe 2026-11-27): declared/standard channel kept so the graduated refusal
   // ladder re-tests them automatically. A refusal is never final and never evaded.
-  { id: 'amazon', base: 'https://www.amazon.eg', kind: 'sitemap', sitemaps: ['https://www.amazon.eg/sitemap.xml'], product: /./, maxPages: 100 }, // 503 on every channel
+  // Mega-fetch (Omar's order 2026-12-02): search-page cards via the anti-ban mega client (adapters/mega.ts).
+  // Worker store id is 'amazon-eg' (storeFromHost) — the old 'amazon' id never matched and every item was unknown_store.
+  { id: 'amazon-eg', base: 'https://www.amazon.eg', kind: 'amazonsearch', maxPages: 7 },
   { id: 'hyperone', base: 'https://hyperone.com.eg', kind: 'sitemap', sitemaps: ['https://hyperone.com.eg/sitemap.xml'], product: /./, maxPages: 100 }, // robots 403
   { id: 'talabat', base: 'https://www.talabat.com', kind: 'sitemap', sitemaps: ['https://www.talabat.com/sitemap.xml'], product: /./, maxPages: 100 }, // Cloudflare 403
   { id: 'sharafdg', base: 'https://egypt.sharafdg.com', kind: 'sitemap', sitemaps: ['https://egypt.sharafdg.com/sitemap.xml'], product: /./, maxPages: 100 }, // Cloudflare 403
@@ -74,7 +76,9 @@ export const STORES: Store[] = [
   { id: 'hedeya', base: 'https://hedeya.com', kind: 'shopify', maxPages: 40 }, // Cloudflare 403 on the public feed
   // No legitimate channel at probe 2026-11-27: honest disabled record, no evasion attempts.
   { id: 'centrepoint', base: 'https://www.centrepointstores.com', kind: 'sitemap', maxPages: 0, disabled: 'no Egypt channel announced (robots lists AE/BH/SA/KW/QA/OM sitemapindexes only) and those answer 403 Cloudflare (probe 2026-11-27); we do not evade' },
-  { id: 'noon', base: 'https://www.noon.com', kind: 'sitemap', maxPages: 0, disabled: 'robots and sitemap timed out on repeated polite probes (2026-11-27); no readable public channel; we do not evade' },
+  // Mega-fetch (Omar's order 2026-12-02): Noon's own public catalog JSON API (50 products/request),
+  // proven live from GitHub Actions 2026-12-02 (probe-mega run 46806069077: 200 in ~300ms/page).
+  { id: 'noon', base: 'https://www.noon.com', kind: 'noonapi', maxPages: 20 },
   { id: 'carrefour', base: 'https://www.carrefouregypt.com', kind: 'sitemap', maxPages: 0, disabled: 'every path answers an empty JS shell; no readable sitemap or feed (probe 2026-11-27)' },
   { id: 'elezaby', base: 'https://elezabypharmacy.com', kind: 'sitemap', maxPages: 0, disabled: 'server closed the connection on polite probes (2026-11-27); no channel reachable; we do not evade' },
   { id: 'breadfast', base: 'https://www.breadfast.com', kind: 'sitemap', maxPages: 0, disabled: 'app-first store; sitemap redirects home and no product feed exists (probe 2026-11-27)' },

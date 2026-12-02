@@ -55,6 +55,35 @@ export const llamaCppProposer: LlmProposer = (prompt) => new Promise((resolve) =
 const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T | null> =>
   Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
 
+/**
+ * Remote proposer (Omar's Deepseek key, 2026-12-02): any OpenAI-compatible endpoint
+ * (SAFQA_LLM_BASE_URL, e.g. https://api.numes.ai/v1) with SAFQA_LLM_API_KEY + SAFQA_LLM_MODEL.
+ * Same contract as the local proposer: selector JSON only, never a price. Key comes from the
+ * environment (GitHub secret) — never hard-coded, never logged. Falls back to llama.cpp when unset.
+ */
+export const remoteProposer = (env: NodeJS.ProcessEnv = process.env): LlmProposer | null => {
+  const key = env.SAFQA_LLM_API_KEY;
+  const base = (env.SAFQA_LLM_BASE_URL ?? '').replace(/\/$/, '');
+  const model = env.SAFQA_LLM_MODEL ?? '';
+  if (!key || !base || !model) return null;
+  return async (prompt) => {
+    try {
+      const r = await fetch(`${base}/chat/completions`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0, max_tokens: 200 }),
+        signal: AbortSignal.timeout(HEAL_LLM_TIMEOUT_MS),
+      });
+      if (!r.ok) return null;
+      const j = (await r.json()) as { choices?: { message?: { content?: string } }[] };
+      return j.choices?.[0]?.message?.content ?? null;
+    } catch { return null; }
+  };
+};
+
+/** Pick the proposer: remote (Deepseek) when configured, else local llama.cpp. */
+export const pickProposer = (env: NodeJS.ProcessEnv = process.env): LlmProposer => remoteProposer(env) ?? llamaCppProposer;
+
 // ---------------- prompt: compact DOM outline, never raw page ----------------
 const PRICE_TEXT_RE = /(?:EGP|LE|ج\.?م|جنيه)\s*\d[\d,.\s٬٫]*|\d[\d,.\s٬٫]*\s*(?:EGP|LE|ج\.?م|جنيه)/i;
 const PURE_NUMBER_RE = /^\d[\d,.٬٫]*\d$|^\d$/;
@@ -208,7 +237,7 @@ export class HealLlmSession {
       }
       // 3) ask the model (capped, timed out, failure-isolated)
       if (!this.budget.tryConsume()) { this.record({ url, selector: null, price: null, outcome: 'cap' }); return null; }
-      const proposer = this.opts.proposer ?? llamaCppProposer;
+      const proposer = this.opts.proposer ?? pickProposer(this.opts.env ?? process.env);
       const raw = await withTimeout(proposer(buildPrompt(html, url, title)), this.opts.timeoutMs ?? HEAL_LLM_TIMEOUT_MS);
       const sel = parseSelectorOutput(raw);
       if (!sel) { this.record({ url, selector: null, price: null, outcome: raw == null ? 'error' : 'no-proposal' }); return null; }
