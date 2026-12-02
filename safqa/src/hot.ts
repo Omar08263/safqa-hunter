@@ -19,13 +19,26 @@ export async function hotLane(o: { minutes?: number; perStore?: number; dry?: bo
   const perStore = o.perStore ?? 20;
   const storeIds = o.stores?.length ? o.stores : STORES.map((s) => s.id);
   const totals: HotTotals = { cycles: 0, checked: 0, changed: 0, sent: 0, missed: 0, refused: 0, cycleMs: [] };
+  // 2026-12-02 read-quota fix: getPlan per store per 60 s cycle burnt the site D1 free
+  // read quota (5M/day) by ~10:30 UTC. Plans change slowly — cache each store's plan for
+  // 10 cycles and rotate through it (offset per cycle) so coverage widens instead of
+  // re-checking the same top-N every minute. Cached prices are updated after a send.
+  const PLAN_TTL_CYCLES = 10;
+  const planCache = new Map<string, { cycle: number; urls: Awaited<ReturnType<typeof getPlan>> }>();
   let cycle = 0;
   while (Date.now() < deadline) {
     const t0 = Date.now(); cycle++;
     let checked = 0, changed = 0, sent = 0, missed = 0, refused = 0;
     await Promise.all(storeIds.map(async (store) => {
-      const plan = await getPlan(store).catch(() => []);
-      const urls = plan.slice(0, perStore);
+      let cached = planCache.get(store);
+      if (!cached || cycle - cached.cycle >= PLAN_TTL_CYCLES) {
+        const fresh = await getPlan(store).catch(() => []);
+        if (fresh.length) { cached = { cycle, urls: fresh }; planCache.set(store, cached); }
+        else if (!cached) cached = { cycle, urls: [] };
+      }
+      const plan = cached.urls;
+      const offset = plan.length > perStore ? ((cycle - 1) * perStore) % plan.length : 0;
+      const urls = [...plan.slice(offset, offset + perStore), ...plan.slice(0, Math.max(0, perStore - (plan.length - offset)))];
       if (!urls.length) return;
       const sink = new Sink(store, !!o.dry);
       let idx = 0;
@@ -48,7 +61,7 @@ export async function hotLane(o: { minutes?: number; perStore?: number; dry?: bo
           const known = (p as { price?: number | null }).price ?? null;
           if (known != null && item.price === known) continue; // unchanged: zero writes
           changed++;
-          if (await sink.add(item)) sent++;
+          if (await sink.add(item)) { sent++; (p as { price?: number | null }).price = item.price; }
         } catch { missed++; }
       }
       await sink.flush();
