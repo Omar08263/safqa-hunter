@@ -38,6 +38,8 @@ jobs:
         env:
           SAFQA_HUNTER_TOKEN: ${{ secrets.SAFQA_HUNTER_TOKEN }}
           SAFQA_SHARD_TOKEN: ${{ secrets.SAFQA_SHARD_TOKEN }}
+          TURSO_DB_TOKEN: ${{ secrets.TURSO_DB_TOKEN }}
+          TURSO_DB_URL: ${{ vars.TURSO_DB_URL }}
           DRY: ${{ inputs.dry }}
         run: |
           set -o pipefail

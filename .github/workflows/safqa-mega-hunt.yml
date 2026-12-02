@@ -72,6 +72,8 @@ jobs:
         env:
           SAFQA_HUNTER_TOKEN: ${{ secrets.SAFQA_HUNTER_TOKEN }}
           SAFQA_SHARD_TOKEN: ${{ secrets.SAFQA_SHARD_TOKEN }}
+          TURSO_DB_TOKEN: ${{ secrets.TURSO_DB_TOKEN }}
+          TURSO_DB_URL: ${{ vars.TURSO_DB_URL }}
           SAFQA_LLM_API_KEY: ${{ secrets.SAFQA_LLM_API_KEY }}
           SAFQA_LLM_BASE_URL: ${{ vars.SAFQA_LLM_BASE_URL }}
           SAFQA_LLM_MODEL: ${{ vars.SAFQA_LLM_MODEL }}

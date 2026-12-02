@@ -16,6 +16,9 @@ export const SHARD_API = process.env.SAFQA_SHARD_API ?? 'https://safqa-shard.sut
 export const SHARD_TOKEN = process.env.SAFQA_SHARD_TOKEN ?? '';
 export const SHARD_STORES = new Set(['noon', 'amazon-eg', 'azzam', 'wayup']);
 export const isShardStore = (store: string) => SHARD_STORES.has(store);
+/** Turso heavy-catalogue dual-write (shadow until read cutover). Token only via env/secret. */
+export const TURSO_DB_URL = process.env.TURSO_DB_URL ?? 'https://safqa-catalog-om3r.aws-eu-central-1.turso.io';
+export const TURSO_DB_TOKEN = process.env.TURSO_DB_TOKEN ?? '';
 
 // D1 write-budget discipline (2026-11-27: the daily budget was exhausted mid-day). All tunable by env,
 // defaults chosen to cut hunter writes hard without losing price freshness that matters.
