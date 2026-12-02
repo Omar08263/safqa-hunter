@@ -1,5 +1,5 @@
-# Mega-fetch cadence (Omar's order 2026-12-02): Noon catalog API + Amazon EG search, EVERY HOUR.
-# Noon API pace proven ~130k items/hour from Actions (probe 46806069077); writes stay delta-only and
+# Mega-fetch cadence (Omar's order 2026-12-02): Noon Egypt storefront + Amazon EG search, EVERY HOUR.
+# Noon Egypt pages carry 50 EGP products each (probe 46807859210); writes stay delta-only and
 # budget-gated by the Worker (bgCap), so fetch volume never kills the D1 quota. Same concurrency
 # group as the other hunts so state saves never race. Additive: daily + feed hunts unchanged.
 name: safqa-mega-hunt

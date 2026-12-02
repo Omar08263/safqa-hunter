@@ -10,7 +10,7 @@ import { BasicCrawler, Configuration, log, RequestQueue } from 'crawlee';
 import { cooldownMs, HEAL_CAP, MIN_ROOM, REFUSAL_STATUSES, ROBOTS_FALLBACK_MAX_FILES, ROBOTS_FALLBACK_MAX_URLS, THROTTLE_STATUSES, TIGHT_ROOM, UNCHANGED_WINDOW_MS } from './config.ts';
 import { browserFetch, closeBrowser } from './browser.ts';
 import { shopify, woocommerce } from './adapters/feeds.ts';
-import { amazonSearch, noonApi } from './adapters/mega.ts';
+import { amazonSearch, noonEg } from './adapters/mega.ts';
 import { streamSitemap } from './adapters/sitemap.ts';
 import { extract, type Item } from './extract/jsonld.ts';
 import { markdownProposal, readabilityProposal } from './extract/readability.ts';
@@ -114,9 +114,9 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
   };
 
   if (s.kind !== 'sitemap') {
-    const feedPath = s.kind === 'shopify' ? '/products.json' : s.kind === 'woocommerce' ? '/wp-json/wc/store/v1/products' : s.kind === 'noonapi' ? '/_vs/nc/mp-customer-catalog-api/api/v3/u/search' : '/s';
+    const feedPath = s.kind === 'shopify' ? '/products.json' : s.kind === 'woocommerce' ? '/wp-json/wc/store/v1/products' : s.kind === 'nooneg' ? '/egypt-en/search/' : '/s';
     if (!robots.allowed(s.base + feedPath)) return done('robots', `${feedPath} disallowed`);
-    const feed = s.kind === 'shopify' ? shopify(s.base, s.maxPages) : s.kind === 'woocommerce' ? woocommerce(s.base, s.maxPages) : s.kind === 'noonapi' ? noonApi(s.maxPages) : amazonSearch(s.maxPages);
+    const feed = s.kind === 'shopify' ? shopify(s.base, s.maxPages) : s.kind === 'woocommerce' ? woocommerce(s.base, s.maxPages) : s.kind === 'nooneg' ? noonEg(s.maxPages) : amazonSearch(s.maxPages);
     try { for await (const it of feed) { run.fetched++; if (!(await accept(it))) break; } }
     catch (e) {
       const status = (e as { status?: number }).status; const ra = (e as { retryAfterMs?: number | null }).retryAfterMs;

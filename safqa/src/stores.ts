@@ -1,7 +1,7 @@
 // Store adapters. kind: 'sitemap' = robots-listed sitemap + schema.org JSON-LD on product pages;
 // 'shopify' / 'woocommerce' = the store's public catalogue feed. Disabled stores carry the reason.
 export interface Store {
-  id: string; base: string; kind: 'sitemap' | 'shopify' | 'woocommerce' | 'noonapi' | 'amazonsearch';
+  id: string; base: string; kind: 'sitemap' | 'shopify' | 'woocommerce' | 'nooneg' | 'amazonsearch';
   sitemaps?: string[]; product?: RegExp; preferLang?: string; maxPages: number; disabled?: string;
 }
 export const STORES: Store[] = [
@@ -78,7 +78,7 @@ export const STORES: Store[] = [
   { id: 'centrepoint', base: 'https://www.centrepointstores.com', kind: 'sitemap', maxPages: 0, disabled: 'no Egypt channel announced (robots lists AE/BH/SA/KW/QA/OM sitemapindexes only) and those answer 403 Cloudflare (probe 2026-11-27); we do not evade' },
   // Mega-fetch (Omar's order 2026-12-02): Noon's own public catalog JSON API (50 products/request),
   // proven live from GitHub Actions 2026-12-02 (probe-mega run 46806069077: 200 in ~300ms/page).
-  { id: 'noon', base: 'https://www.noon.com', kind: 'noonapi', maxPages: 20 },
+  { id: 'noon', base: 'https://www.noon.com', kind: 'nooneg', maxPages: 20 },
   { id: 'carrefour', base: 'https://www.carrefouregypt.com', kind: 'sitemap', maxPages: 0, disabled: 'every path answers an empty JS shell; no readable sitemap or feed (probe 2026-11-27)' },
   { id: 'elezaby', base: 'https://elezabypharmacy.com', kind: 'sitemap', maxPages: 0, disabled: 'server closed the connection on polite probes (2026-11-27); no channel reachable; we do not evade' },
   { id: 'breadfast', base: 'https://www.breadfast.com', kind: 'sitemap', maxPages: 0, disabled: 'app-first store; sitemap redirects home and no product feed exists (probe 2026-11-27)' },
