@@ -11,6 +11,7 @@ on:
       dry: { description: 'dry run (no writes; output as artifact)', type: boolean, default: false }
       stores: { description: 'comma-separated store ids (default: noon,amazon-eg)', required: false, default: 'noon,amazon-eg' }
       max: { description: 'max pages per seed (default: per-store)', required: false, default: '' }
+      transport: { description: 'mega transport: impit (default) | impers | got', required: false, default: 'impit' }
 concurrency: { group: safqa-hunt, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
@@ -28,6 +29,11 @@ jobs:
           key: 'safqa-npm-${{ hashFiles(''safqa/package-lock.json'') }}'
           restore-keys: 'safqa-npm-'
       - run: npm ci || npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/impers
+          key: 'safqa-impers-libcurl-v2.3.2'
+          restore-keys: 'safqa-impers-libcurl-'
       - uses: actions/cache/restore@v4
         with: { path: safqa/state, key: 'safqa-state-${{ github.run_id }}', restore-keys: 'safqa-state-' }
       - name: mega hunt (noon + amazon-eg)
@@ -40,6 +46,7 @@ jobs:
           DRY: ${{ inputs.dry }}
           STORES: ${{ inputs.stores }}
           MAX: ${{ inputs.max }}
+          SAFQA_MEGA_TRANSPORT: ${{ inputs.transport }}
         run: |
           set -o pipefail
           mkdir -p out

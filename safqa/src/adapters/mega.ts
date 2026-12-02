@@ -1,10 +1,14 @@
 // Mega-fetch adapters for Noon + Amazon EG (Omar's order 2026-12-02: crazy volume, strongest tools,
 // anti-ban layer scoped to these two stores only — every other store keeps the honest SafqaBot path).
-// Anti-ban layer: got-scraping browser-like headers/TLS (Crawlee's own client, already a dependency),
-// adaptive per-host delay (backs off on 429/503, honours Retry-After), jittered retries on transient
-// errors, session-cookie rotation. A hard refusal (403 / captcha / Robot Check) still stops the store —
-// we never solve captchas and never use paid proxies or solver services.
+// Anti-ban layer: impit (Apify's Rust client — real browser TLS/HTTP2 fingerprint, JA3 included) as the
+// primary transport, got-scraping kept as the A/B fallback (SAFQA_MEGA_TRANSPORT=got); adaptive per-host
+// delay (backs off on 429/503, honours Retry-After), jittered retries on transient errors, one consistent
+// session per host (fingerprint + headers + cookie jar fixed for the whole run). A hard refusal
+// (403 / captcha / Robot Check) still stops the store — we never solve captchas, never use paid proxies.
 import { gotScraping } from 'got-scraping';
+import { Impit } from 'impit';
+import { Session as ImpersSession } from 'impers';
+import { CookieJar } from 'tough-cookie';
 import { load } from 'cheerio';
 import type { Item } from '../extract/jsonld.ts';
 import { plausibleEgp } from '../safqa-core.ts';
@@ -41,13 +45,56 @@ export interface MegaGot { status: number; text: string; url: string }
 
 /** Per-host timing counters (diagnostics): where does mega-fetch time actually go — network,
  *  throttles, or parsing? Surfaced in health.json so rate claims rest on measured splits. */
-export interface MegaStats { fetches: number; fetchMs: number; throttles: number; retries: number; parses: number; parseMs: number }
+export interface MegaStats { transport: string; fetches: number; fetchMs: number; throttles: number; retries: number; parses: number; parseMs: number }
 const megaStatsMap = new Map<string, MegaStats>();
 const statsFor = (host: string): MegaStats => {
   let s = megaStatsMap.get(host);
-  if (!s) { s = { fetches: 0, fetchMs: 0, throttles: 0, retries: 0, parses: 0, parseMs: 0 }; megaStatsMap.set(host, s); }
+  if (!s) { s = { transport: TRANSPORT, fetches: 0, fetchMs: 0, throttles: 0, retries: 0, parses: 0, parseMs: 0 }; megaStatsMap.set(host, s); }
   return s;
 };
+
+/** Transport for noon/amazon fetches: impit (browser TLS fingerprint) by default; SAFQA_MEGA_TRANSPORT
+ *  =impers|got switches transport for A/B measurement. One client/session per host = one consistent
+ *  session (fingerprint + headers + cookies fixed for the whole run). */
+export const TRANSPORT: 'impit' | 'impers' | 'got' = process.env.SAFQA_MEGA_TRANSPORT === 'got' ? 'got' : process.env.SAFQA_MEGA_TRANSPORT === 'impers' ? 'impers' : 'impit';
+const impitClients = new Map<string, Impit>();
+const impitFor = (host: string): Impit => {
+  let c = impitClients.get(host);
+  if (!c) { c = new Impit({ browser: 'chrome', cookieJar: new CookieJar(), timeout: 30_000 }); impitClients.set(host, c); }
+  return c;
+};
+const impersSessions = new Map<string, ImpersSession>();
+const impersFor = (host: string): ImpersSession => {
+  let s = impersSessions.get(host);
+  if (!s) { s = new ImpersSession({ impersonate: 'chrome131' }); impersSessions.set(host, s); }
+  return s;
+};
+
+interface RawGot { status: number; text: string; url: string; retryAfter: string | null }
+async function rawFetch(url: string, host: string, st: HostState, o: { accept?: string; timeoutMs?: number }): Promise<RawGot> {
+  const headers = { accept: o.accept ?? 'application/json,text/html;q=0.9,*/*;q=0.5', 'accept-language': 'en-US,en;q=0.9,ar;q=0.8' };
+  if (TRANSPORT === 'impit') {
+    const res = await impitFor(host).fetch(url, { headers, timeout: o.timeoutMs ?? 30_000 });
+    return { status: res.status, text: await res.text(), url: res.url, retryAfter: res.headers.get('retry-after') };
+  }
+  if (TRANSPORT === 'impers') {
+    const res = await impersFor(host).get(url, { headers, timeout: Math.ceil((o.timeoutMs ?? 30_000) / 1000) });
+    return { status: res.status, text: res.text, url: res.url, retryAfter: res.headers.get('retry-after') };
+  }
+  type GotResp = { statusCode: number; body: string; headers: Record<string, string | string[] | undefined>; url: string };
+  const r = (await gotScraping({
+    url,
+    headers: { ...headers, ...(st.cookies ? { cookie: st.cookies } : {}) },
+    timeout: { request: o.timeoutMs ?? 30_000 },
+    retry: { limit: 0 },
+    throwHttpErrors: false,
+  })) as unknown as GotResp;
+  // Session rotation (got path): keep the freshest cookies the store sets.
+  const sc = r.headers['set-cookie'];
+  if (Array.isArray(sc) && sc.length) st.cookies = sc.map((c) => c.split(';')[0]).join('; ');
+  const ra = r.headers['retry-after'];
+  return { status: r.statusCode, text: r.body, url: r.url, retryAfter: typeof ra === 'string' ? ra : null };
+}
 export function megaStats(): Record<string, MegaStats> { return Object.fromEntries(megaStatsMap); }
 export function resetMegaStats(): void { megaStatsMap.clear(); }
 
@@ -58,22 +105,11 @@ export async function megaFetch(url: string, o: { accept?: string; timeoutMs?: n
   if (o.baseDelayMs) { st.delayMs = Math.max(st.delayMs, o.baseDelayMs); st.floorMs = Math.max(st.floorMs, o.baseDelayMs); }
   for (let attempt = 0; attempt < 3; attempt++) {
     await pace(host, st);
-    type GotResp = { statusCode: number; body: string; headers: Record<string, string | string[] | undefined>; url: string };
-    let r: GotResp | null = null;
+    let r: RawGot | null = null;
     const stats = statsFor(host);
     const fetchT0 = Date.now();
     try {
-      r = (await gotScraping({
-        url,
-        headers: {
-          accept: o.accept ?? 'application/json,text/html;q=0.9,*/*;q=0.5',
-          'accept-language': 'en-US,en;q=0.9,ar;q=0.8',
-          ...(st.cookies ? { cookie: st.cookies } : {}),
-        },
-        timeout: { request: o.timeoutMs ?? 30_000 },
-        retry: { limit: 0 },
-        throwHttpErrors: false,
-      })) as unknown as GotResp;
+      r = await rawFetch(url, host, st, o);
     } catch (e) {
       stats.fetches++; stats.fetchMs += Date.now() - fetchT0; stats.retries++;
       // Transient network error: back off and retry; after 3 attempts surface as status 0.
@@ -84,19 +120,16 @@ export async function megaFetch(url: string, o: { accept?: string; timeoutMs?: n
     }
     stats.fetches++; stats.fetchMs += Date.now() - fetchT0;
     if (!r) continue; // unreachable: catch either retries or throws
-    // Session rotation: keep the freshest cookies the store sets (rotates naturally per response).
-    const sc = r.headers['set-cookie'];
-    if (Array.isArray(sc) && sc.length) st.cookies = sc.map((c) => c.split(';')[0]).join('; ');
-    if (r.statusCode === 429 || r.statusCode === 503) {
+    if (r.status === 429 || r.status === 503) {
       stats.throttles++; stats.retries++;
-      const ra = Number(r.headers['retry-after']);
+      const ra = Number(r.retryAfter);
       st.delayMs = Math.min(60_000, Math.max(st.delayMs * 2, Number.isFinite(ra) ? ra * 1000 : 0));
-      if (attempt === 2) throw Object.assign(new Error(`megaFetch HTTP ${r.statusCode}`), { status: r.statusCode, retryAfterMs: Number.isFinite(ra) ? ra * 1000 : undefined });
+      if (attempt === 2) throw Object.assign(new Error(`megaFetch HTTP ${r.status}`), { status: r.status, retryAfterMs: Number.isFinite(ra) ? ra * 1000 : undefined });
       await sleep(jitter(st.delayMs));
       continue;
     }
-    if (r.statusCode === 200) st.delayMs = Math.max(st.floorMs, Math.floor(st.delayMs / 2)); // success: ease back toward the floor, never below it
-    return { status: r.statusCode, text: r.body, url: r.url };
+    if (r.status === 200) st.delayMs = Math.max(st.floorMs, Math.floor(st.delayMs / 2)); // success: ease back toward the floor, never below it
+    return { status: r.status, text: r.text, url: r.url };
   }
   throw Object.assign(new Error('megaFetch exhausted'), { status: 0 });
 }
