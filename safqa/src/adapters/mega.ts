@@ -98,11 +98,20 @@ async function rawFetch(url: string, host: string, st: HostState, o: { accept?: 
 export function megaStats(): Record<string, MegaStats> { return Object.fromEntries(megaStatsMap); }
 export function resetMegaStats(): void { megaStatsMap.clear(); }
 
+/** Drop the per-host session (fresh fingerprint client + cookie jar on next request). Used once after
+ *  a plain 403 — a rotated session after a long backoff; a persistent 403 is then respected as refusal. */
+function rotateSession(host: string, st: HostState): void {
+  impitClients.delete(host);
+  impersSessions.delete(host);
+  st.cookies = '';
+}
+
 /** Browser-grade fetch for noon/amazon only. Throws {status} on refusal/throttle so hunt.ts applies its ladders. */
 export async function megaFetch(url: string, o: { accept?: string; timeoutMs?: number; baseDelayMs?: number } = {}): Promise<MegaGot> {
   const host = new URL(url).host;
   const st = hostState(host);
   if (o.baseDelayMs) { st.delayMs = Math.max(st.delayMs, o.baseDelayMs); st.floorMs = Math.max(st.floorMs, o.baseDelayMs); }
+  let retried403 = false;
   for (let attempt = 0; attempt < 3; attempt++) {
     await pace(host, st);
     let r: RawGot | null = null;
@@ -126,6 +135,16 @@ export async function megaFetch(url: string, o: { accept?: string; timeoutMs?: n
       st.delayMs = Math.min(60_000, Math.max(st.delayMs * 2, Number.isFinite(ra) ? ra * 1000 : 0));
       if (attempt === 2) throw Object.assign(new Error(`megaFetch HTTP ${r.status}`), { status: r.status, retryAfterMs: Number.isFinite(ra) ? ra * 1000 : undefined });
       await sleep(jitter(st.delayMs));
+      continue;
+    }
+    // Plain 403 (no challenge markers): one long backoff + fresh session, then retry once. A second
+    // 403 — or any challenge/captcha page — is returned as-is and respected as a refusal upstream.
+    if (r.status === 403 && !retried403 && !looksLikeChallenge(r.text)) {
+      retried403 = true; stats.retries++;
+      rotateSession(host, st);
+      st.delayMs = Math.min(60_000, Math.max(st.delayMs * 2, 30_000));
+      await sleep(jitter(30_000));
+      attempt--; // the 403 retry does not consume the network-attempt budget
       continue;
     }
     if (r.status === 200) st.delayMs = Math.max(st.floorMs, Math.floor(st.delayMs / 2)); // success: ease back toward the floor, never below it

@@ -46,11 +46,18 @@ if (cmd === 'hunt') {
   if (!args.includes('--dry') && !TOKEN) { console.error('SAFQA_HUNTER_TOKEN is not set: refusing a real hunt whose every batch would fail auth. Set the secret, or run with --dry.'); process.exit(2); }
   const r = await hunt({ stores: opt('stores')?.split(',').filter(Boolean), kinds: opt('kinds')?.split(',').filter(Boolean), max: Number(opt('max')) || undefined, dry: args.includes('--dry') });
   console.log(JSON.stringify((r as { totals?: unknown }).totals ?? r));
-  // A skipped hunt hunted nothing: fail the run (red in GitHub Actions) instead of a green no-op.
-  if ((r as { status?: string }).status === 'skipped') { console.error(`hunt skipped: ${(r as { reason?: string }).reason}`); process.exit(3); }
-  // Every store errored or was refused: also a failure.
+  // Exit-code semantics (Omar's permanent fix 2026-12-02): a store refusal (403/block) or a budget
+  // skip is an EXPECTED operational event for a hunter, not a job failure — the hunt completed its
+  // work, so exit 0 (no red run, no failure email). Partial fetches before a refusal are recorded
+  // as partial successes in health.json. Non-zero exits remain only for real faults: missing token
+  // (exit 2 above), uncaught code/infra errors (Node exits 1), and a hunt where NOTHING succeeded
+  // and at least one store threw ('error' = exception, a real-fault signal) — exit 4.
+  if ((r as { status?: string }).status === 'skipped') { console.error(`hunt skipped (operational, not a failure): ${(r as { reason?: string }).reason}`); }
   const sr = (r as { stores?: { status: string }[] }).stores;
-  if (sr?.length && sr.every((x) => x.status === 'error' || x.status === 'refused')) { console.error('hunt failed: every store errored or refused'); process.exit(4); }
+  if (sr?.length && sr.every((x) => x.status === 'error' || x.status === 'refused')) {
+    if (sr.some((x) => x.status === 'error')) { console.error('hunt failed: no store succeeded and at least one threw (real fault — see health.json)'); process.exit(4); }
+    console.error('hunt completed: every store refused (operational, not a failure — see health.json)');
+  }
 } else if (cmd === 'probe' && args[1]) await probe(args[1]);
 else if (cmd === 'budget') console.log(JSON.stringify(await getBudget(), null, 2));
 else if (cmd === 'match') {

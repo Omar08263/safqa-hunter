@@ -123,8 +123,10 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
     catch (e) {
       const status = (e as { status?: number }).status; const ra = (e as { retryAfterMs?: number | null }).retryAfterMs;
       if (s.kind === 'nooneg' || s.kind === 'amazonsearch') run.mega = { ...megaStats(), acceptMs };
-      if (status && REFUSAL_STATUSES.has(status)) { noteRefusal(); await sink.flush(); return done('refused', `HTTP ${status}`); }
-      if (status && THROTTLE_STATUSES.has(status)) { noteRefusal(Math.min(ra ?? cooldownMs((st.refusals[s.id] ?? 0) + 1), 24 * H)); await sink.flush(); return done('refused', `HTTP ${status} (Retry-After honoured)`); }
+      // Partial success stays success: whatever was fetched before the refusal is kept and reported.
+      const partial = run.fetched > 0 ? `partial: ` : '';
+      if (status && REFUSAL_STATUSES.has(status)) { noteRefusal(); await sink.flush(); run.sink = sink.stats; run.groups = keys.size; return done('refused', `${partial}HTTP ${status}${run.fetched > 0 ? ` after ${run.fetched} fetched` : ''}`); }
+      if (status && THROTTLE_STATUSES.has(status)) { noteRefusal(Math.min(ra ?? cooldownMs((st.refusals[s.id] ?? 0) + 1), 24 * H)); await sink.flush(); run.sink = sink.stats; run.groups = keys.size; return done('refused', `${partial}HTTP ${status} (Retry-After honoured)${run.fetched > 0 ? ` after ${run.fetched} fetched` : ''}`); }
       throw e;
     }
     await sink.flush(); run.sink = sink.stats; run.groups = keys.size; run.anomalies = countAnomalies(priced);
