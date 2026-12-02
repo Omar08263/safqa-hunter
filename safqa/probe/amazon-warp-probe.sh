@@ -6,7 +6,7 @@
 # No login, no captcha solving: any captcha/Robot-Check page stops that channel immediately.
 set -u
 USQUE=/tmp/usque-bin/usque
-OUT=probe-out; mkdir -p "$OUT"
+OUT=$PWD/probe-out; mkdir -p "$OUT"
 IDENTITIES=${IDENTITIES:-8}
 UA='Mozilla/5.0 (Linux; Android 13; SM-A705FN) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36'
 DUA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
