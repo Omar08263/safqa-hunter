@@ -122,6 +122,7 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
     try { for await (const it of feed) { run.fetched++; const at0 = Date.now(); const ok = await accept(it); acceptMs += Date.now() - at0; if (!ok) break; } }
     catch (e) {
       const status = (e as { status?: number }).status; const ra = (e as { retryAfterMs?: number | null }).retryAfterMs;
+      if (s.kind === 'nooneg' || s.kind === 'amazonsearch') run.mega = { ...megaStats(), acceptMs };
       if (status && REFUSAL_STATUSES.has(status)) { noteRefusal(); await sink.flush(); return done('refused', `HTTP ${status}`); }
       if (status && THROTTLE_STATUSES.has(status)) { noteRefusal(Math.min(ra ?? cooldownMs((st.refusals[s.id] ?? 0) + 1), 24 * H)); await sink.flush(); return done('refused', `HTTP ${status} (Retry-After honoured)`); }
       throw e;

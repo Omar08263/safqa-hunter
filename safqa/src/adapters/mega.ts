@@ -225,9 +225,10 @@ export function parseNoonEg(html: string): Item[] {
 }
 
 /** Walk Noon Egypt search pages per seed (50/page), seeds in parallel. Akamai-fronted: request starts
- *  stay ≥2.5s apart per host (pace()), so parallelism only overlaps latency — proven rate 52.7k/h
- *  sequential; parallel walkers lift it past 60k/h at the identical per-host request rate. */
-export async function* noonEg(maxPagesPerSeed = 40, seeds: string[] = NOON_SEEDS, concurrency = 4): AsyncGenerator<Item> {
+ *  stay ≥2.5s apart per host (pace()), so parallelism only overlaps latency. Proven: 52.7k/h sequential
+ *  (zero refusals); 4 concurrent walkers drew an Akamai 403 on the day's third run (2026-12-02), so the
+ *  default is 2 walkers — same start rate, half the in-flight pressure. Timing split lands in health.json. */
+export async function* noonEg(maxPagesPerSeed = 40, seeds: string[] = NOON_SEEDS, concurrency = 2): AsyncGenerator<Item> {
   yield* parallelSeeds(seeds, concurrency, async (q, emit, stopped) => {
     for (let page = 1; page <= maxPagesPerSeed && !stopped(); page++) {
       const url = `${NOON_EG}?q=${encodeURIComponent(q)}${page > 1 ? `&page=${page}` : ''}`;
@@ -296,7 +297,7 @@ export function parseAmazonSearch(html: string): Item[] {
 /** Walk Amazon EG search pages per seed (~48/page), seeds in parallel, tuned for a 60k/h pace
  *  (request starts ≥2.5s apart per host via pace() → ~69k/h ceiling) the moment a legitimate egress
  *  answers. Stops the store (throws {status}) on challenge/refusal — never solved, never evaded. */
-export async function* amazonSearch(maxPagesPerSeed = 20, seeds: string[] = AMAZON_SEEDS, concurrency = 4): AsyncGenerator<Item> {
+export async function* amazonSearch(maxPagesPerSeed = 20, seeds: string[] = AMAZON_SEEDS, concurrency = 2): AsyncGenerator<Item> {
   yield* parallelSeeds(seeds, concurrency, async (q, emit, stopped) => {
     for (let page = 1; page <= maxPagesPerSeed && !stopped(); page++) {
       const url = `https://www.amazon.eg/s?k=${encodeURIComponent(q)}${page > 1 ? `&page=${page}` : ''}`;
