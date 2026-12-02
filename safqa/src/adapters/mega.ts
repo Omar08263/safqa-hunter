@@ -39,6 +39,18 @@ function pace(host: string, st: HostState): Promise<void> {
 
 export interface MegaGot { status: number; text: string; url: string }
 
+/** Per-host timing counters (diagnostics): where does mega-fetch time actually go — network,
+ *  throttles, or parsing? Surfaced in health.json so rate claims rest on measured splits. */
+export interface MegaStats { fetches: number; fetchMs: number; throttles: number; retries: number; parses: number; parseMs: number }
+const megaStatsMap = new Map<string, MegaStats>();
+const statsFor = (host: string): MegaStats => {
+  let s = megaStatsMap.get(host);
+  if (!s) { s = { fetches: 0, fetchMs: 0, throttles: 0, retries: 0, parses: 0, parseMs: 0 }; megaStatsMap.set(host, s); }
+  return s;
+};
+export function megaStats(): Record<string, MegaStats> { return Object.fromEntries(megaStatsMap); }
+export function resetMegaStats(): void { megaStatsMap.clear(); }
+
 /** Browser-grade fetch for noon/amazon only. Throws {status} on refusal/throttle so hunt.ts applies its ladders. */
 export async function megaFetch(url: string, o: { accept?: string; timeoutMs?: number; baseDelayMs?: number } = {}): Promise<MegaGot> {
   const host = new URL(url).host;
@@ -48,6 +60,8 @@ export async function megaFetch(url: string, o: { accept?: string; timeoutMs?: n
     await pace(host, st);
     type GotResp = { statusCode: number; body: string; headers: Record<string, string | string[] | undefined>; url: string };
     let r: GotResp | null = null;
+    const stats = statsFor(host);
+    const fetchT0 = Date.now();
     try {
       r = (await gotScraping({
         url,
@@ -61,17 +75,20 @@ export async function megaFetch(url: string, o: { accept?: string; timeoutMs?: n
         throwHttpErrors: false,
       })) as unknown as GotResp;
     } catch (e) {
+      stats.fetches++; stats.fetchMs += Date.now() - fetchT0; stats.retries++;
       // Transient network error: back off and retry; after 3 attempts surface as status 0.
       st.delayMs = Math.min(30_000, st.delayMs * 2);
       if (attempt === 2) throw Object.assign(new Error(`megaFetch network: ${String(e).slice(0, 120)}`), { status: 0 });
       await sleep(jitter(1500 * (attempt + 1)));
       continue;
     }
+    stats.fetches++; stats.fetchMs += Date.now() - fetchT0;
     if (!r) continue; // unreachable: catch either retries or throws
     // Session rotation: keep the freshest cookies the store sets (rotates naturally per response).
     const sc = r.headers['set-cookie'];
     if (Array.isArray(sc) && sc.length) st.cookies = sc.map((c) => c.split(';')[0]).join('; ');
     if (r.statusCode === 429 || r.statusCode === 503) {
+      stats.throttles++; stats.retries++;
       const ra = Number(r.headers['retry-after']);
       st.delayMs = Math.min(60_000, Math.max(st.delayMs * 2, Number.isFinite(ra) ? ra * 1000 : 0));
       if (attempt === 2) throw Object.assign(new Error(`megaFetch HTTP ${r.statusCode}`), { status: r.statusCode, retryAfterMs: Number.isFinite(ra) ? ra * 1000 : undefined });
@@ -217,7 +234,9 @@ export async function* noonEg(maxPagesPerSeed = 40, seeds: string[] = NOON_SEEDS
       const r = await megaFetch(url, { accept: 'text/html', baseDelayMs: 2500 });
       if (r.status !== 200) throw Object.assign(new Error(`noon eg HTTP ${r.status}`), { status: r.status });
       if (looksLikeChallenge(r.text)) throw Object.assign(new Error('noon challenge page'), { status: 403 });
+      const pt0 = Date.now();
       const items = parseNoonEg(r.text);
+      const ps = statsFor(new URL(url).host); ps.parses++; ps.parseMs += Date.now() - pt0;
       if (!items.length) break;
       emit(items);
     }
@@ -284,7 +303,9 @@ export async function* amazonSearch(maxPagesPerSeed = 20, seeds: string[] = AMAZ
       const r = await megaFetch(url, { accept: 'text/html', baseDelayMs: 2500 });
       if (r.status !== 200) throw Object.assign(new Error(`amazon search HTTP ${r.status}`), { status: r.status });
       if (looksLikeChallenge(r.text)) throw Object.assign(new Error('amazon challenge page'), { status: 403 });
+      const pt0 = Date.now();
       const items = parseAmazonSearch(r.text);
+      const ps = statsFor(new URL(url).host); ps.parses++; ps.parseMs += Date.now() - pt0;
       if (!items.length) break;
       emit(items);
     }

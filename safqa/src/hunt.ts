@@ -10,7 +10,7 @@ import { BasicCrawler, Configuration, log, RequestQueue } from 'crawlee';
 import { cooldownMs, HEAL_CAP, MIN_ROOM, REFUSAL_STATUSES, ROBOTS_FALLBACK_MAX_FILES, ROBOTS_FALLBACK_MAX_URLS, THROTTLE_STATUSES, TIGHT_ROOM, UNCHANGED_WINDOW_MS } from './config.ts';
 import { browserFetch, closeBrowser } from './browser.ts';
 import { shopify, woocommerce } from './adapters/feeds.ts';
-import { amazonSearch, noonEg } from './adapters/mega.ts';
+import { amazonSearch, megaStats, noonEg } from './adapters/mega.ts';
 import { streamSitemap } from './adapters/sitemap.ts';
 import { extract, type Item } from './extract/jsonld.ts';
 import { markdownProposal, readabilityProposal } from './extract/readability.ts';
@@ -49,7 +49,7 @@ const H = 3600_000;
 const itemHash = (it: Item) => createHash('sha1').update([it.title, it.price, it.listPrice, it.inStock].join('|')).digest('hex').slice(0, 16);
 
 const sumCounts = (xs: (Record<string, number | undefined> | undefined)[]) => xs.reduce<Record<string, number>>((a, x) => { for (const [k, v] of Object.entries(x ?? {})) a[k] = (a[k] ?? 0) + (v ?? 0); return a; }, {});
-export interface StoreRun { store: string; status: string; candidates: number; queued: number; fetched: number; extracted: number; healed: number; unchanged: number; invalid?: number; layers?: Record<string, number>; events?: EventCounts; ucp?: UcpInfo; anomalies?: number; sink?: Sink['stats']; groups?: number; ms: number; note?: string; llmHeal?: HealLlmSummary }
+export interface StoreRun { store: string; status: string; candidates: number; queued: number; fetched: number; extracted: number; healed: number; unchanged: number; invalid?: number; layers?: Record<string, number>; events?: EventCounts; ucp?: UcpInfo; anomalies?: number; sink?: Sink['stats']; groups?: number; ms: number; note?: string; llmHeal?: HealLlmSummary; mega?: Record<string, unknown> }
 
 export async function huntStore(s: Store, st: State, o: { max?: number; dry: boolean; tight?: boolean; llmBudget?: HealLlmBudget }): Promise<StoreRun> {
   const t0 = Date.now();
@@ -118,7 +118,8 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
     if (!robots.allowed(s.base + feedPath)) return done('robots', `${feedPath} disallowed`);
     const pages = Math.min(o.max ?? s.maxPages, s.maxPages); // --max bounds feed depth too (rate proofs, smoke runs)
     const feed = s.kind === 'shopify' ? shopify(s.base, pages) : s.kind === 'woocommerce' ? woocommerce(s.base, pages) : s.kind === 'nooneg' ? noonEg(pages) : amazonSearch(pages);
-    try { for await (const it of feed) { run.fetched++; if (!(await accept(it))) break; } }
+    let acceptMs = 0; // mega stats accumulate per process (one hunt per invocation); no reset — parallel stores share the map by host
+    try { for await (const it of feed) { run.fetched++; const at0 = Date.now(); const ok = await accept(it); acceptMs += Date.now() - at0; if (!ok) break; } }
     catch (e) {
       const status = (e as { status?: number }).status; const ra = (e as { retryAfterMs?: number | null }).retryAfterMs;
       if (status && REFUSAL_STATUSES.has(status)) { noteRefusal(); await sink.flush(); return done('refused', `HTTP ${status}`); }
@@ -126,6 +127,7 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
       throw e;
     }
     await sink.flush(); run.sink = sink.stats; run.groups = keys.size; run.anomalies = countAnomalies(priced);
+    if (s.kind === 'nooneg' || s.kind === 'amazonsearch') run.mega = { ...megaStats(), acceptMs };
     if (run.fetched > 0) st.refusals[s.id] = 0; // store answered: reset the escalation ladder
     return done(endStatus(), sink.stats.unknownStop ? unknownNote : undefined);
   }
