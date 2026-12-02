@@ -1,0 +1,16 @@
+# One-shot channel probe for Noon/Amazon mega-fetch (manual dispatch only).
+name: safqa-probe-mega
+on:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: safqa } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, package-manager-cache: false }
+      - run: npm ci
+      - run: node scripts/probe-mega.mjs
