@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { BasicCrawler, Configuration, log, RequestQueue } from 'crawlee';
-import { cooldownMs, HEAL_CAP, MIN_ROOM, REFUSAL_STATUSES, ROBOTS_FALLBACK_MAX_FILES, ROBOTS_FALLBACK_MAX_URLS, THROTTLE_STATUSES, TIGHT_ROOM, UNCHANGED_WINDOW_MS } from './config.ts';
+import { cooldownMs, HEAL_CAP, isShardStore, MIN_ROOM, REFUSAL_STATUSES, ROBOTS_FALLBACK_MAX_FILES, ROBOTS_FALLBACK_MAX_URLS, SHARD_API, THROTTLE_STATUSES, TIGHT_ROOM, UNCHANGED_WINDOW_MS } from './config.ts';
 import { browserFetch, closeBrowser } from './browser.ts';
 import { shopify, woocommerce } from './adapters/feeds.ts';
 import { amazonSearch, megaStats, noonEg } from './adapters/mega.ts';
@@ -302,7 +302,7 @@ export async function hunt(o: { stores?: string[]; kinds?: string[]; max?: numbe
   await saveState(st);
   for (const r of runs) console.log(JSON.stringify(r));
   plog.info({ stores: runs.length, fetched: runs.reduce((a, r) => a + r.fetched, 0), sent: runs.reduce((a, r) => a + (r.sink?.sent ?? 0), 0), unchanged: runs.reduce((a, r) => a + r.unchanged, 0) }, 'hunt finished');
-  const summary = { at: new Date().toISOString(), dry: o.dry, stores: runs, totals: { fetched: runs.reduce((a, r) => a + r.fetched, 0), sent: runs.reduce((a, r) => a + (r.sink?.sent ?? 0), 0), created: runs.reduce((a, r) => a + (r.sink?.created ?? 0), 0), layers: sumCounts(runs.map((r) => r.layers)), events: sumCounts(runs.map((r) => r.events)), ucpAdvertised: runs.filter((r) => r.ucp?.advertised).map((r) => r.store) }, budgetAfter: o.dry ? null : await getBudget() };
+  const summary = { at: new Date().toISOString(), dry: o.dry, stores: runs, totals: { fetched: runs.reduce((a, r) => a + r.fetched, 0), sent: runs.reduce((a, r) => a + (r.sink?.sent ?? 0), 0), created: runs.reduce((a, r) => a + (r.sink?.created ?? 0), 0), layers: sumCounts(runs.map((r) => r.layers)), events: sumCounts(runs.map((r) => r.events)), ucpAdvertised: runs.filter((r) => r.ucp?.advertised).map((r) => r.store) }, budgetAfter: o.dry ? null : await getBudget(), shardBudgetAfter: o.dry || !runs.some((r) => isShardStore(r.store)) ? null : await getBudget(SHARD_API) };
   mkdirSync('out', { recursive: true }); writeFileSync('out/health.json', JSON.stringify(summary, null, 2));
   if (!o.dry && !tight) await report({ status: 'done', ...summary, stores: runs.map((r) => `${r.store}:${r.status}:${r.fetched}/${r.queued}${r.sink ? `→${r.sink.created}+${r.sink.merged}` : ''}${r.note ? ` (${r.note})` : ''}`) });
   return summary;

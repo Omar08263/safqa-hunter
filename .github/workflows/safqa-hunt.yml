@@ -76,6 +76,7 @@ jobs:
       - name: hunt
         env:
           SAFQA_HUNTER_TOKEN: ${{ secrets.SAFQA_HUNTER_TOKEN }}
+          SAFQA_SHARD_TOKEN: ${{ secrets.SAFQA_SHARD_TOKEN }}
           STORES: ${{ inputs.stores }}
           MAX: ${{ inputs.max }}
           DRY: ${{ inputs.dry }}

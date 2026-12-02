@@ -71,6 +71,7 @@ jobs:
       - name: mega hunt (noon + amazon-eg)
         env:
           SAFQA_HUNTER_TOKEN: ${{ secrets.SAFQA_HUNTER_TOKEN }}
+          SAFQA_SHARD_TOKEN: ${{ secrets.SAFQA_SHARD_TOKEN }}
           SAFQA_LLM_API_KEY: ${{ secrets.SAFQA_LLM_API_KEY }}
           SAFQA_LLM_BASE_URL: ${{ vars.SAFQA_LLM_BASE_URL }}
           SAFQA_LLM_MODEL: ${{ vars.SAFQA_LLM_MODEL }}

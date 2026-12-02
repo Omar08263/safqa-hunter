@@ -37,6 +37,7 @@ jobs:
       - name: feed hunt (shopify + woocommerce only)
         env:
           SAFQA_HUNTER_TOKEN: ${{ secrets.SAFQA_HUNTER_TOKEN }}
+          SAFQA_SHARD_TOKEN: ${{ secrets.SAFQA_SHARD_TOKEN }}
           DRY: ${{ inputs.dry }}
         run: |
           set -o pipefail

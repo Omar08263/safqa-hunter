@@ -4,7 +4,7 @@
 //   tsx src/cli.ts probe https://store.example     store-adapter generator (robots, feeds, sitemap, JSON-LD)
 //   tsx src/cli.ts budget                           today's D1 write budget as the Safqa API sees it
 //   tsx src/cli.ts match [--model id] [--embedder fake] [--rerank bgem3|fake] [--in out]   cross-store matching over hunt JSONL
-import { STOP_STATUSES, TOKEN, UA } from './config.ts';
+import { SHARD_API, STOP_STATUSES, TOKEN, UA } from './config.ts';
 import { streamSitemap } from './adapters/sitemap.ts';
 import { extract } from './extract/jsonld.ts';
 import { politeFetch } from './http.ts';
@@ -59,7 +59,7 @@ if (cmd === 'hunt') {
     console.error('hunt completed: every store refused (operational, not a failure — see health.json)');
   }
 } else if (cmd === 'probe' && args[1]) await probe(args[1]);
-else if (cmd === 'budget') console.log(JSON.stringify(await getBudget(), null, 2));
+else if (cmd === 'budget') console.log(JSON.stringify({ main: await getBudget(), shard: await getBudget(SHARD_API) }, null, 2));
 else if (cmd === 'match') {
   const dir = opt('in') ?? 'out';
   const embed = opt('embedder') === 'fake'

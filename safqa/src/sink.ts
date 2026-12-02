@@ -2,7 +2,12 @@
 // D1 write budget (100k rows/day for the whole account on the free plan). Stops the moment the API says the
 // budget is used up. Dry runs write JSONL instead.
 import { appendFileSync, mkdirSync } from 'node:fs';
-import { API, BATCH_SIZE, TOKEN } from './config.ts';
+import { API, BATCH_SIZE, isShardStore, SHARD_API, SHARD_TOKEN, TOKEN } from './config.ts';
+
+/** Write target for a store: heavy catalogues go to the second shard (own budget), the rest to the main site. */
+export function sinkTarget(store: string, cfg: { api: string; token: string; shardApi: string; shardToken: string } = { api: API, token: TOKEN, shardApi: SHARD_API, shardToken: SHARD_TOKEN }): { api: string; token: string } {
+  return isShardStore(store) && cfg.shardToken ? { api: cfg.shardApi, token: cfg.shardToken } : { api: cfg.api, token: cfg.token };
+}
 import type { Item } from './extract/jsonld.ts';
 
 export interface SinkStats { sent: number; created: number; merged: number; rejected: number; unknown: number; budgetStop: boolean; unknownStop: boolean; lastUsed?: number }
@@ -19,8 +24,9 @@ export class Sink {
     if (!this.buf.length) return;
     const items = this.buf.splice(0);
     if (this.dry) { for (const it of items) appendFileSync(`out/${this.store}.jsonl`, JSON.stringify(it) + '\n'); this.stats.sent += items.length; return; }
+    const target = sinkTarget(this.store);
     for (let attempt = 0; attempt < 3; attempt++) {
-      const r = await fetch(`${API}/api/v5/hunter/batch`, { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }, body: JSON.stringify({ store: this.store, items }) }).catch(() => null);
+      const r = await fetch(`${target.api}/api/v5/hunter/batch`, { method: 'POST', headers: { authorization: `Bearer ${target.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ store: this.store, items }) }).catch(() => null);
       if (r?.ok) {
         const j = await r.json() as { ok: boolean; budget?: boolean; used?: number; results?: { status: string }[] };
         this.stats.lastUsed = j.used;
@@ -35,13 +41,14 @@ export class Sink {
     }
   }
 }
-export async function getBudget(): Promise<{ used: number; bgCap: number; exhausted?: boolean; state: string } | null> {
-  const r = await fetch(`${API}/api/v5/budget`).catch(() => null);
+export async function getBudget(api: string = API): Promise<{ used: number; bgCap: number; exhausted?: boolean; state: string } | null> {
+  const r = await fetch(`${api}/api/v5/budget`).catch(() => null);
   return r?.ok ? r.json() as Promise<{ used: number; bgCap: number; exhausted?: boolean; state: string }> : null;
 }
 export async function getPlan(store: string) {
-  if (!TOKEN) return [];
-  const r = await fetch(`${API}/api/v5/hunter/plan?store=${encodeURIComponent(store)}&limit=300`, { headers: { authorization: `Bearer ${TOKEN}` } }).catch(() => null);
+  const target = sinkTarget(store);
+  if (!target.token) return [];
+  const r = await fetch(`${target.api}/api/v5/hunter/plan?store=${encodeURIComponent(store)}&limit=300`, { headers: { authorization: `Bearer ${target.token}` } }).catch(() => null);
   return r?.ok ? ((await r.json()) as { urls: { url: string; heat: number; checked_at: string | null; watchers: number }[] }).urls : [];
 }
 export async function heal(host: string, title: string, candidates: { cls: string; text: string }[]) {

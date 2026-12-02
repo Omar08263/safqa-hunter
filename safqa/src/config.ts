@@ -10,6 +10,12 @@ export const COOLDOWN_STEPS_H = [1, 3, 6, 12, 24];
 export const cooldownMs = (refusalCount: number) => COOLDOWN_STEPS_H[Math.min(Math.max(refusalCount - 1, 0), COOLDOWN_STEPS_H.length - 1)]! * 3600_000;
 export const API = process.env.SAFQA_API ?? 'https://safqa-api.safqaeg.workers.dev';
 export const TOKEN = process.env.SAFQA_HUNTER_TOKEN ?? '';
+/** Second write shard (sutoor account, D1 safqa2) for the heaviest catalogues — own daily write budget,
+ * so the main site budget stays reserved for hot deals. Same batch contract as the main API. */
+export const SHARD_API = process.env.SAFQA_SHARD_API ?? 'https://safqa-shard.sutoor.workers.dev';
+export const SHARD_TOKEN = process.env.SAFQA_SHARD_TOKEN ?? '';
+export const SHARD_STORES = new Set(['noon', 'amazon-eg', 'azzam', 'wayup']);
+export const isShardStore = (store: string) => SHARD_STORES.has(store);
 
 // D1 write-budget discipline (2026-11-27: the daily budget was exhausted mid-day). All tunable by env,
 // defaults chosen to cut hunter writes hard without losing price freshness that matters.
