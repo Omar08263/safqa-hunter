@@ -11,12 +11,13 @@ on:
       per_store: { description: 'hot URLs per store per cycle', required: false, default: '20' }
       dry: { description: 'dry run (no writes)', type: boolean, default: false }
       identities: { description: 'WARP identities for noon/amazon pages', required: false, default: '4' }
+      self_restart: { description: 'dispatch the next long loop when this one ends (24/7 chain)', type: boolean, default: false }
 concurrency: { group: safqa-hot, cancel-in-progress: false }
-permissions: { contents: read }
+permissions: { contents: read, actions: write }
 jobs:
   hot-lane:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 360
     defaults: { run: { working-directory: safqa } }
     steps:
       - uses: actions/checkout@v4
@@ -65,3 +66,8 @@ jobs:
           TURSO_DB_TOKEN: ${{ secrets.TURSO_DB_TOKEN }}
           TURSO_DB_URL: ${{ vars.TURSO_DB_URL }}
         run: npx tsx src/cli.ts hot --minutes "${{ inputs.minutes || '4' }}" --per-store "${{ inputs.per_store || '20' }}" ${{ inputs.dry && '--dry' || '' }}
+      - name: self-restart next loop (24/7 chain)
+        if: ${{ inputs.self_restart }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run safqa-hot-lane.yml --repo ${{ github.repository }} --ref ${{ github.ref_name }} -f minutes="${{ inputs.minutes }}" -f per_store="${{ inputs.per_store }}" -f dry="${{ inputs.dry }}" -f identities="${{ inputs.identities }}" -f self_restart=true
