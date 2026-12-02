@@ -179,8 +179,9 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
   run.queued = queue.length;
   if (!queue.length) return done(urls.length ? 'idle' : 'no-urls');
 
-  // 2) fetch product pages through Crawlee's BasicCrawler. Concurrency 2 only overlaps fetch/parse/heal latency:
-  //    politeFetch still enforces the per-host delay between request starts, so the per-host rate is unchanged.
+  // 2) fetch product pages through Crawlee's BasicCrawler. Concurrency 4 only overlaps fetch/parse/heal latency:
+  //    politeFetch still serializes request starts per host at the polite delay, so the per-host rate is unchanged
+  //    (ceiling = 3600s/delay pages per hour — 1,440/h at the 2.5s floor; handler-bound stores get closer to it).
   let refused = '';
   let refusedMs: number | undefined; // undefined = graduated ladder step; set only for throttles (Retry-After)
   let browserBudget = 10; // browser-grade renders per store run (JS-only public pages)
@@ -189,7 +190,7 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
   const requestQueue = await openStoreQueue(s.id); // isolated per store+crawl: never Crawlee's shared default queue
   const crawler = new BasicCrawler({
     requestQueue,
-    maxConcurrency: 2, maxRequestRetries: 1, requestHandlerTimeoutSecs: 90, maxRequestsPerCrawl: max,
+    maxConcurrency: 4, maxRequestRetries: 1, requestHandlerTimeoutSecs: 90, maxRequestsPerCrawl: max,
     async requestHandler({ request }) {
       if (refused || sink.stats.budgetStop || sink.stats.unknownStop) return;
       const prev = seen[request.url];

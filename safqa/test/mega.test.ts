@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseNoonEg, parseAmazonSearch } from '../src/adapters/mega.ts';
+import { parseNoonEg, parseAmazonSearch, parallelSeeds, NOON_SEEDS, AMAZON_SEEDS } from '../src/adapters/mega.ts';
+import type { Item } from '../src/extract/jsonld.ts';
+
+const fakeItem = (url: string): Item => ({ url, title: 't', brand: null, price: 100, listPrice: null, currency: 'EGP', inStock: true, image: null, gtin: null, mpn: null, crumbs: [] });
+const tick = () => new Promise((r) => setTimeout(r, 1));
 
 const NOON_CARD = `
 <div class="_linkWrapper_1ts6x_1" data-qa="plp-product-box">
@@ -48,5 +52,42 @@ describe('parseAmazonSearch', () => {
       url: 'https://www.amazon.eg/dp/B0TEST1234', title: 'Apple iPhone 16 (128 GB) - Black',
       price: 52999, listPrice: 59999, currency: 'EGP', mpn: 'B0TEST1234',
     });
+  });
+});
+
+describe('parallelSeeds', () => {
+  it('yields every item from parallel walkers', async () => {
+    const got: string[] = [];
+    for await (const it of parallelSeeds(['a', 'b', 'c'], 2, async (seed, emit) => {
+      await tick();
+      emit([fakeItem(`${seed}1`), fakeItem(`${seed}2`)]);
+    })) got.push(it.url);
+    expect(got.sort()).toEqual(['a1', 'a2', 'b1', 'b2', 'c1', 'c2']);
+  });
+
+  it('a refusal in one walker throws to the consumer and stops the store', async () => {
+    const walked: string[] = [];
+    await expect(async () => {
+      for await (const _it of parallelSeeds(['a', 'b', 'c', 'd'], 1, async (seed, emit) => {
+        walked.push(seed);
+        if (seed === 'b') throw Object.assign(new Error('HTTP 403'), { status: 403 });
+        emit([fakeItem(seed)]);
+      })) { /* drain */ }
+    }).rejects.toMatchObject({ status: 403 });
+    expect(walked).toEqual(['a', 'b']); // c and d never walked after the refusal
+  });
+
+  it('consumer early-stop winds the walkers down', async () => {
+    let pages = 0;
+    for await (const _it of parallelSeeds(['a'], 1, async (_seed, emit, stopped) => {
+      for (let p = 0; p < 1000 && !stopped(); p++) { pages++; emit([fakeItem(`p${p}`)]); await tick(); }
+    })) break; // budget stop after the first item
+    await new Promise((r) => setTimeout(r, 20));
+    expect(pages).toBeLessThan(100);
+  });
+
+  it('seed lists are deep enough to sustain an hour at mega pace', () => {
+    expect(NOON_SEEDS.length).toBeGreaterThanOrEqual(150); // 150+ seeds × 40 pages × 50 = 300k ceiling
+    expect(AMAZON_SEEDS.length).toBeGreaterThanOrEqual(140); // 140+ seeds × 20 pages × ~48 = 134k ceiling
   });
 });
