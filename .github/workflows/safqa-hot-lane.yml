@@ -4,7 +4,7 @@
 name: safqa-hot-lane
 on:
   schedule:
-    - cron: '*/5 * * * *'   # Actions minimum granularity; the job loops 60 s cycles internally
+    - cron: '*/30 * * * *'   # watchdog only; the 24/7 chain is the self-restarting long loop (schedule alone delays/drops)
   workflow_dispatch:
     inputs:
       minutes: { description: 'loop duration in minutes', required: false, default: '4' }
