@@ -1,0 +1,49 @@
+# Amazon EG egress probe (2026-12-02 research: WARP/usque + mobile search /gp/aw/s + category /b?node=
+# work where desktop curl /s is 503-blocked). Manual dispatch only; writes nothing to the site/state —
+# it measures what the runner+WARP egress can actually do: statuses, product counts, pagination
+# mechanism, sustainable per-IP pace. Artifacts: probe.log + HTML samples for parser fixtures.
+name: safqa-amazon-probe
+on:
+  workflow_dispatch:
+    inputs:
+      identities: { description: 'WARP identities to register', required: false, default: '2' }
+      pace_ms: { description: 'rate-probe pace between requests (ms)', required: false, default: '2500' }
+      requests: { description: 'rate-probe request count (identity 1, mobile search)', required: false, default: '30' }
+concurrency: { group: safqa-amazon-probe, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: safqa } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, package-manager-cache: false }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: 'safqa-npm-${{ hashFiles(''safqa/package-lock.json'') }}'
+          restore-keys: 'safqa-npm-'
+      - run: npm ci || npm ci
+      - name: install usque (WARP client)
+        run: |
+          set -e
+          mkdir -p /tmp/usque-bin && cd /tmp/usque-bin
+          curl -sL -o usque.zip https://github.com/Diniboy1123/usque/releases/download/v4.2.1/usque_4.2.1_linux_amd64.zip
+          unzip -o -q usque.zip && chmod +x usque && ./usque --version || ./usque version || true
+      - name: amazon warp probe
+        env:
+          IDENTITIES: ${{ inputs.identities }}
+          PACE_MS: ${{ inputs.pace_ms }}
+          REQUESTS: ${{ inputs.requests }}
+        run: bash probe/amazon-warp-probe.sh 2>&1 | tee probe.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 'amazon-probe-${{ github.run_id }}'
+          path: |
+            safqa/probe.log
+            safqa/probe-out/
+          retention-days: 7
+          if-no-files-found: ignore
