@@ -12,6 +12,7 @@ on:
       stores: { description: 'comma-separated store ids (default: noon,amazon-eg)', required: false, default: 'noon,amazon-eg' }
       max: { description: 'max pages per seed (default: per-store)', required: false, default: '' }
       transport: { description: 'mega transport: impit (default) | impers | got', required: false, default: 'impit' }
+      identities: { description: 'WARP identities (egress IPs) to register; 0 = direct egress', required: false, default: '8' }
 concurrency: { group: safqa-hunt, cancel-in-progress: false }
 permissions: { contents: read }
 jobs:
@@ -36,6 +37,37 @@ jobs:
           restore-keys: 'safqa-impers-libcurl-'
       - uses: actions/cache/restore@v4
         with: { path: safqa/state, key: 'safqa-state-${{ github.run_id }}', restore-keys: 'safqa-state-' }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/usque-bin
+          key: 'safqa-usque-v4.2.1'
+      - name: warp egress pool (usque identities)
+        env:
+          IDENTITIES: ${{ inputs.identities }}
+        run: |
+          set -u
+          N=${IDENTITIES:-8}
+          if [ "$N" = "0" ]; then echo 'SAFQA_MEGA_PROXIES=' >> "$GITHUB_ENV"; echo 'direct egress (identities=0)'; exit 0; fi
+          mkdir -p ~/.cache/usque-bin
+          if [ ! -x ~/.cache/usque-bin/usque ]; then
+            curl -sL -o /tmp/usque.zip https://github.com/Diniboy1123/usque/releases/download/v4.2.1/usque_4.2.1_linux_amd64.zip
+            unzip -o -q /tmp/usque.zip -d ~/.cache/usque-bin && chmod +x ~/.cache/usque-bin/usque
+          fi
+          USQUE=~/.cache/usque-bin/usque
+          PROXIES=''
+          for i in $(seq 1 "$N"); do
+            port=$((40000 + i - 1)); dir=/tmp/usque-id$i; mkdir -p "$dir"
+            (cd "$dir" && "$USQUE" register -a -c config.json >/dev/null 2>&1) || { echo "identity $i register failed — skipped"; continue; }
+            (cd "$dir" && nohup "$USQUE" socks -c config.json -p "$port" >/tmp/usque$i.log 2>&1 &)
+            ok=''
+            for t in $(seq 1 25); do
+              if curl -s --max-time 5 -x "socks5h://127.0.0.1:$port" https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null | grep -q '^warp=on'; then ok=1; break; fi
+              sleep 1
+            done
+            if [ -n "$ok" ]; then PROXIES="${PROXIES:+$PROXIES,}socks5://127.0.0.1:$port"; echo "identity $i up on $port"; else echo "identity $i tunnel failed — skipped"; fi
+          done
+          echo "SAFQA_MEGA_PROXIES=$PROXIES" >> "$GITHUB_ENV"
+          echo "egress pool: $PROXIES"
       - name: mega hunt (noon + amazon-eg)
         env:
           SAFQA_HUNTER_TOKEN: ${{ secrets.SAFQA_HUNTER_TOKEN }}

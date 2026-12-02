@@ -20,11 +20,18 @@ export const looksLikeChallenge = (html: string) => /captcha|cf-chl|challenge-pl
 
 interface HostState { delayMs: number; floorMs: number; last: number; cookies: string }
 const hosts = new Map<string, HostState>();
-const hostState = (host: string): HostState => {
-  let s = hosts.get(host);
-  if (!s) { s = { delayMs: 1000, floorMs: 1000, last: 0, cookies: '' }; hosts.set(host, s); }
+const hostState = (key: string): HostState => {
+  let s = hosts.get(key);
+  if (!s) { s = { delayMs: 1000, floorMs: 1000, last: 0, cookies: '' }; hosts.set(key, s); }
   return s;
 };
+
+/** WARP egress pool (Omar's order 2026-12-02): SAFQA_MEGA_PROXIES = comma-separated SOCKS5 URLs
+ *  (usque identities started by the workflow). Each proxy is a distinct egress IP with its OWN pace
+ *  floor and session — the per-IP request rate never exceeds the measured safe pace, and a blocked
+ *  IP stops only its own walkers. Empty = direct egress (previous behaviour). */
+export const PROXIES: string[] = (process.env.SAFQA_MEGA_PROXIES ?? '').split(',').map((p) => p.trim()).filter(Boolean);
+const statKey = (host: string, proxy?: string) => (proxy ? `${host} via ${proxy}` : host);
 
 const hostChains = new Map<string, Promise<void>>();
 /** Serialize request *starts* per host (same discipline as http.ts): concurrent callers queue for the
@@ -58,27 +65,27 @@ const statsFor = (host: string): MegaStats => {
  *  session (fingerprint + headers + cookies fixed for the whole run). */
 export const TRANSPORT: 'impit' | 'impers' | 'got' = process.env.SAFQA_MEGA_TRANSPORT === 'got' ? 'got' : process.env.SAFQA_MEGA_TRANSPORT === 'impers' ? 'impers' : 'impit';
 const impitClients = new Map<string, Impit>();
-const impitFor = (host: string): Impit => {
-  let c = impitClients.get(host);
-  if (!c) { c = new Impit({ browser: 'chrome', cookieJar: new CookieJar(), timeout: 30_000 }); impitClients.set(host, c); }
+const impitFor = (key: string, proxy?: string): Impit => {
+  let c = impitClients.get(key);
+  if (!c) { c = new Impit({ browser: 'chrome', cookieJar: new CookieJar(), timeout: 30_000, ...(proxy ? { proxyUrl: proxy } : {}) }); impitClients.set(key, c); }
   return c;
 };
 const impersSessions = new Map<string, ImpersSession>();
-const impersFor = (host: string): ImpersSession => {
-  let s = impersSessions.get(host);
-  if (!s) { s = new ImpersSession({ impersonate: 'chrome131' }); impersSessions.set(host, s); }
+const impersFor = (key: string, proxy?: string): ImpersSession => {
+  let s = impersSessions.get(key);
+  if (!s) { s = new ImpersSession({ impersonate: 'chrome131', ...(proxy ? { proxy } : {}) }); impersSessions.set(key, s); }
   return s;
 };
 
 interface RawGot { status: number; text: string; url: string; retryAfter: string | null }
-async function rawFetch(url: string, host: string, st: HostState, o: { accept?: string; timeoutMs?: number }): Promise<RawGot> {
+async function rawFetch(url: string, key: string, st: HostState, o: { accept?: string; timeoutMs?: number; proxy?: string }): Promise<RawGot> {
   const headers = { accept: o.accept ?? 'application/json,text/html;q=0.9,*/*;q=0.5', 'accept-language': 'en-US,en;q=0.9,ar;q=0.8' };
   if (TRANSPORT === 'impit') {
-    const res = await impitFor(host).fetch(url, { headers, timeout: o.timeoutMs ?? 30_000 });
+    const res = await impitFor(key, o.proxy).fetch(url, { headers, timeout: o.timeoutMs ?? 30_000 });
     return { status: res.status, text: await res.text(), url: res.url, retryAfter: res.headers.get('retry-after') };
   }
   if (TRANSPORT === 'impers') {
-    const res = await impersFor(host).get(url, { headers, timeout: Math.ceil((o.timeoutMs ?? 30_000) / 1000) });
+    const res = await impersFor(key, o.proxy).get(url, { headers, timeout: Math.ceil((o.timeoutMs ?? 30_000) / 1000) });
     return { status: res.status, text: res.text, url: res.url, retryAfter: res.headers.get('retry-after') };
   }
   type GotResp = { statusCode: number; body: string; headers: Record<string, string | string[] | undefined>; url: string };
@@ -88,6 +95,7 @@ async function rawFetch(url: string, host: string, st: HostState, o: { accept?: 
     timeout: { request: o.timeoutMs ?? 30_000 },
     retry: { limit: 0 },
     throwHttpErrors: false,
+    ...(o.proxy ? { proxyUrl: o.proxy } : {}),
   })) as unknown as GotResp;
   // Session rotation (got path): keep the freshest cookies the store sets.
   const sc = r.headers['set-cookie'];
@@ -100,25 +108,27 @@ export function resetMegaStats(): void { megaStatsMap.clear(); }
 
 /** Drop the per-host session (fresh fingerprint client + cookie jar on next request). Used once after
  *  a plain 403 — a rotated session after a long backoff; a persistent 403 is then respected as refusal. */
-function rotateSession(host: string, st: HostState): void {
-  impitClients.delete(host);
-  impersSessions.delete(host);
+function rotateSession(key: string, st: HostState): void {
+  impitClients.delete(key);
+  impersSessions.delete(key);
   st.cookies = '';
 }
 
-/** Browser-grade fetch for noon/amazon only. Throws {status} on refusal/throttle so hunt.ts applies its ladders. */
-export async function megaFetch(url: string, o: { accept?: string; timeoutMs?: number; baseDelayMs?: number } = {}): Promise<MegaGot> {
+/** Browser-grade fetch for noon/amazon only. Throws {status} on refusal/throttle so hunt.ts applies its ladders.
+ *  With o.proxy set, pacing/session/stats are per (host, proxy) — each egress IP keeps its own safe pace. */
+export async function megaFetch(url: string, o: { accept?: string; timeoutMs?: number; baseDelayMs?: number; proxy?: string } = {}): Promise<MegaGot> {
   const host = new URL(url).host;
-  const st = hostState(host);
+  const key = statKey(host, o.proxy);
+  const st = hostState(key);
   if (o.baseDelayMs) { st.delayMs = Math.max(st.delayMs, o.baseDelayMs); st.floorMs = Math.max(st.floorMs, o.baseDelayMs); }
   let retried403 = false;
   for (let attempt = 0; attempt < 3; attempt++) {
-    await pace(host, st);
+    await pace(key, st);
     let r: RawGot | null = null;
-    const stats = statsFor(host);
+    const stats = statsFor(key);
     const fetchT0 = Date.now();
     try {
-      r = await rawFetch(url, host, st, o);
+      r = await rawFetch(url, key, st, o);
     } catch (e) {
       stats.fetches++; stats.fetchMs += Date.now() - fetchT0; stats.retries++;
       // Transient network error: back off and retry; after 3 attempts surface as status 0.
@@ -141,7 +151,7 @@ export async function megaFetch(url: string, o: { accept?: string; timeoutMs?: n
     // 403 — or any challenge/captcha page — is returned as-is and respected as a refusal upstream.
     if (r.status === 403 && !retried403 && !looksLikeChallenge(r.text)) {
       retried403 = true; stats.retries++;
-      rotateSession(host, st);
+      rotateSession(key, st);
       st.delayMs = Math.min(60_000, Math.max(st.delayMs * 2, 30_000));
       await sleep(jitter(30_000));
       attempt--; // the 403 retry does not consume the network-attempt budget
@@ -161,7 +171,7 @@ export async function megaFetch(url: string, o: { accept?: string; timeoutMs?: n
 export async function* parallelSeeds(
   seeds: string[],
   concurrency: number,
-  walk: (seed: string, emit: (items: Item[]) => void, stopped: () => boolean) => Promise<void>,
+  walk: (seed: string, emit: (items: Item[]) => void, stopped: () => boolean, workerId: number) => Promise<void>,
 ): AsyncGenerator<Item> {
   const queue: Item[] = [];
   let head = 0;
@@ -172,13 +182,13 @@ export async function* parallelSeeds(
   const notify = () => { const w = wake; wake = null; w?.(); };
   const emit = (items: Item[]) => { queue.push(...items); notify(); };
   let next = 0;
-  const worker = async () => {
+  const worker = async (workerId: number) => {
     active++;
     try {
       while (!failure && !closed) {
         const i = next++;
         if (i >= seeds.length) return;
-        await walk(seeds[i]!, emit, () => failure != null || closed);
+        await walk(seeds[i]!, emit, () => failure != null || closed, workerId);
       }
     } catch (e) {
       failure ??= e;
@@ -188,7 +198,7 @@ export async function* parallelSeeds(
     }
   };
   const n = Math.max(1, Math.min(concurrency, seeds.length));
-  const workers = Array.from({ length: n }, () => worker());
+  const workers = Array.from({ length: n }, (_, i) => worker(i));
   void Promise.all(workers).then(notify);
   try {
     while (true) {
@@ -276,22 +286,57 @@ export function parseNoonEg(html: string): Item[] {
   return items;
 }
 
-/** Walk Noon Egypt search pages per seed (50/page), seeds in parallel. Akamai-fronted: request starts
- *  stay ≥2.5s apart per host (pace()), so parallelism only overlaps latency. Proven: 52.7k/h sequential
- *  (zero refusals); 4 concurrent walkers drew an Akamai 403 on the day's third run (2026-12-02), so the
- *  default is 2 walkers — same start rate, half the in-flight pressure. Timing split lands in health.json. */
-export async function* noonEg(maxPagesPerSeed = 40, seeds: string[] = NOON_SEEDS, concurrency = 2): AsyncGenerator<Item> {
-  yield* parallelSeeds(seeds, concurrency, async (q, emit, stopped) => {
+/** Per-IP pace floors (ms between request starts on ONE egress IP). Noon: 2500 proven refusal-free
+ *  sequentially (2026-12-02). Amazon: mobile channel measured clean down to 500ms per IP over 120
+ *  requests (probe 46835036496); desktop defaults to 1000 until a sustained desktop proof tightens it.
+ *  Both env-tunable (SAFQA_NOON_DELAY_MS / SAFQA_AMAZON_DELAY_MS) so a measured change needs no code. */
+const envMs = (name: string, dflt: number) => { const n = Number(process.env[name]); return Number.isFinite(n) && n >= 250 ? n : dflt; };
+const NOON_DELAY_MS = envMs('SAFQA_NOON_DELAY_MS', 2500);
+const AMAZON_DELAY_MS = envMs('SAFQA_AMAZON_DELAY_MS', 1000);
+
+/** Seed walkers over the egress pool: each walker is bound to one proxy (one IP, own pace/session).
+ *  A refusal/challenge/transport failure kills ONLY that proxy's walkers; the store is refused only
+ *  when every proxy is dead with a refusal-class error. Seeds of a dead proxy are skipped this run. */
+async function* proxiedSeeds(
+  seeds: string[],
+  walkersPerProxy: number,
+  walkPage: (seed: string, proxy: string | undefined, emit: (items: Item[]) => void, stopped: () => boolean) => Promise<void>,
+): AsyncGenerator<Item> {
+  const proxies: (string | undefined)[] = PROXIES.length ? PROXIES : [undefined];
+  const dead = new Set<number>();
+  let refusalErr: unknown = null;
+  yield* parallelSeeds(seeds, proxies.length * walkersPerProxy, async (seed, emit, stopped, wid) => {
+    const pi = wid % proxies.length;
+    if (dead.has(pi)) return;
+    try {
+      await walkPage(seed, proxies[pi], emit, () => stopped() || dead.has(pi));
+    } catch (e) {
+      dead.add(pi);
+      const status = (e as { status?: number }).status;
+      if (status && [401, 403, 429, 503].includes(status)) refusalErr ??= e;
+    }
+  });
+  if (dead.size >= proxies.length) {
+    throw refusalErr ?? Object.assign(new Error('all egress proxies failed'), { status: 0 });
+  }
+}
+
+/** Walk Noon Egypt search pages per seed (50/page), seeds in parallel over the egress pool.
+ *  Akamai-fronted: request starts stay ≥2.5s apart per IP (pace()), so parallelism only overlaps
+ *  latency. Proven: 52.7k/h on one IP sequential (zero refusals); repeated same-IP runs drew 403s
+ *  (IP reputation), which the pool rotates around. Seeds stop at a dry tail (<20/page). */
+export async function* noonEg(maxPagesPerSeed = 40, seeds: string[] = NOON_SEEDS, walkersPerProxy = 2): AsyncGenerator<Item> {
+  yield* proxiedSeeds(seeds, walkersPerProxy, async (q, proxy, emit, stopped) => {
     for (let page = 1; page <= maxPagesPerSeed && !stopped(); page++) {
       const url = `${NOON_EG}?q=${encodeURIComponent(q)}${page > 1 ? `&page=${page}` : ''}`;
-      const r = await megaFetch(url, { accept: 'text/html', baseDelayMs: 2500 });
+      const r = await megaFetch(url, { accept: 'text/html', baseDelayMs: NOON_DELAY_MS, proxy });
       if (r.status !== 200) throw Object.assign(new Error(`noon eg HTTP ${r.status}`), { status: r.status });
       if (looksLikeChallenge(r.text)) throw Object.assign(new Error('noon challenge page'), { status: 403 });
       const pt0 = Date.now();
       const items = parseNoonEg(r.text);
-      const ps = statsFor(new URL(url).host); ps.parses++; ps.parseMs += Date.now() - pt0;
-      if (!items.length) break;
-      emit(items);
+      const ps = statsFor(statKey(new URL(url).host, proxy)); ps.parses++; ps.parseMs += Date.now() - pt0;
+      if (items.length) emit(items);
+      if (items.length < 20) break; // dry tail: deep pages of niche seeds drag the items/page average
     }
   });
 }
@@ -346,21 +391,22 @@ export function parseAmazonSearch(html: string): Item[] {
   return items;
 }
 
-/** Walk Amazon EG search pages per seed (~48/page), seeds in parallel, tuned for a 60k/h pace
- *  (request starts ≥2.5s apart per host via pace() → ~69k/h ceiling) the moment a legitimate egress
- *  answers. Stops the store (throws {status}) on challenge/refusal — never solved, never evaded. */
-export async function* amazonSearch(maxPagesPerSeed = 20, seeds: string[] = AMAZON_SEEDS, concurrency = 2): AsyncGenerator<Item> {
-  yield* parallelSeeds(seeds, concurrency, async (q, emit, stopped) => {
+/** Walk Amazon EG search pages per seed (~48/page), seeds in parallel over the egress pool.
+ *  Proven live 2026-12-02 (probe 46835036496): desktop /s via impit+WARP = 200 with 56 cards where
+ *  plain curl gets 503; mobile channel clean at 500ms pace/IP. Stops a proxy (never the whole store
+ *  unless all proxies die) on challenge/refusal — never solved, never evaded. */
+export async function* amazonSearch(maxPagesPerSeed = 20, seeds: string[] = AMAZON_SEEDS, walkersPerProxy = 2): AsyncGenerator<Item> {
+  yield* proxiedSeeds(seeds, walkersPerProxy, async (q, proxy, emit, stopped) => {
     for (let page = 1; page <= maxPagesPerSeed && !stopped(); page++) {
       const url = `https://www.amazon.eg/s?k=${encodeURIComponent(q)}${page > 1 ? `&page=${page}` : ''}`;
-      const r = await megaFetch(url, { accept: 'text/html', baseDelayMs: 2500 });
+      const r = await megaFetch(url, { accept: 'text/html', baseDelayMs: AMAZON_DELAY_MS, proxy });
       if (r.status !== 200) throw Object.assign(new Error(`amazon search HTTP ${r.status}`), { status: r.status });
       if (looksLikeChallenge(r.text)) throw Object.assign(new Error('amazon challenge page'), { status: 403 });
       const pt0 = Date.now();
       const items = parseAmazonSearch(r.text);
-      const ps = statsFor(new URL(url).host); ps.parses++; ps.parseMs += Date.now() - pt0;
-      if (!items.length) break;
-      emit(items);
+      const ps = statsFor(statKey(new URL(url).host, proxy)); ps.parses++; ps.parseMs += Date.now() - pt0;
+      if (items.length) emit(items);
+      if (items.length < 10) break; // dry tail
     }
   });
 }
