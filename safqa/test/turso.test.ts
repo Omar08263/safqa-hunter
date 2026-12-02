@@ -14,20 +14,27 @@ describe('buildTursoRequests — dual-write parity with Worker matching', () => 
   it('uses the Worker id chain: productId(matchKey(guessBrand))', async () => {
     const reqs = await buildTursoRequests([item], 'noon', '2026-12-02T00:00:00.000Z');
     const expectedId = await productId(matchKey({ title: item.title, brand: guessBrand(item.title, item.brand), gtin: null, mpn: null }));
-    expect(reqs).toHaveLength(2);
+    expect(reqs).toHaveLength(4);
     expect(reqs[0]!.stmt.args[0]).toEqual({ type: 'text', value: expectedId });
     expect(reqs[1]!.stmt.args[0]).toEqual({ type: 'text', value: expectedId });
   });
-  it('products insert is conflict-safe (DO NOTHING), offers upsert updates price', async () => {
+  it('products insert is conflict-safe (DO NOTHING), offers insert is DO NOTHING', async () => {
     const reqs = await buildTursoRequests([item], 'noon', '2026-12-02T00:00:00.000Z');
     expect(reqs[0]!.stmt.sql).toContain('ON CONFLICT(id) DO NOTHING');
-    expect(reqs[1]!.stmt.sql).toContain('ON CONFLICT(product_id,url) DO UPDATE SET price=excluded.price');
+    expect(reqs[1]!.stmt.sql).toContain('ON CONFLICT(product_id,url) DO NOTHING');
+  });
+  it('offers delta-skip: guarded price + stock UPDATEs (unchanged re-crawl writes 0)', async () => {
+    const reqs = await buildTursoRequests([item], 'noon', '2026-12-02T00:00:00.000Z');
+    expect(reqs[2]!.stmt.sql).toContain('UPDATE offers SET price=?');
+    expect(reqs[2]!.stmt.sql).toContain('price IS NOT ?');
+    expect(reqs[3]!.stmt.sql).toContain('UPDATE offers SET in_stock=?');
+    expect(reqs[3]!.stmt.sql).toContain('in_stock IS NOT ?');
   });
   it('skips priceless/titleless items and nulls a non-discount list price', async () => {
     const noPrice = { ...item, price: null };
     const flat = { ...item, listPrice: 40000 }; // below price -> not a discount
     const reqs = await buildTursoRequests([noPrice, flat], 'noon', '2026-12-02T00:00:00.000Z');
-    expect(reqs).toHaveLength(2);
+    expect(reqs).toHaveLength(4);
     expect(reqs[1]!.stmt.args[4]).toEqual({ type: 'null' }); // list_price
     expect(reqs[1]!.stmt.args[3]).toEqual({ type: 'integer', value: '45000' }); // price
   });

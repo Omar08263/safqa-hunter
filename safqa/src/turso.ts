@@ -28,11 +28,33 @@ export async function buildTursoRequests(items: Item[], store: string, now: stri
         args: [id, key, it.title.slice(0, 200), isAr ? it.title.slice(0, 200) : null, brand, categorize(it.title, it.crumbs), it.image ?? null, it.gtin ?? null, condition(it.title), now, now].map(arg),
       },
     });
+    // Delta-skip split-write (Phase A 2026-12-02, measured on Turso rows_written):
+    // INSERT..DO NOTHING (new offer = row+partial-index, existing = 0), then guarded UPDATEs —
+    // price/list change = 1 row, stock flip = 1 row, unchanged re-crawl = 0 rows total.
+    // A single upsert DO UPDATE cost 2 on WITHOUT ROWID (in_stock in SET rewrites the partial
+    // index entry); splitting keeps every real change at exactly 1 and loses nothing:
+    // any price move passes its guard, any stock flip passes its guard.
+    const listPrice = it.listPrice && it.listPrice > it.price ? it.listPrice : null;
+    const inStock = it.inStock === false ? 0 : 1;
     reqs.push({
       type: 'execute',
       stmt: {
-        sql: 'INSERT INTO offers (product_id,store,url,price,list_price,in_stock,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(product_id,url) DO UPDATE SET price=excluded.price, list_price=excluded.list_price, in_stock=excluded.in_stock, updated_at=excluded.updated_at',
-        args: [id, store, it.url, it.price, it.listPrice && it.listPrice > it.price ? it.listPrice : null, it.inStock === false ? 0 : 1, now].map(arg),
+        sql: 'INSERT INTO offers (product_id,store,url,price,list_price,in_stock,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(product_id,url) DO NOTHING',
+        args: [id, store, it.url, it.price, listPrice, inStock, now].map(arg),
+      },
+    });
+    reqs.push({
+      type: 'execute',
+      stmt: {
+        sql: 'UPDATE offers SET price=?, list_price=?, updated_at=? WHERE product_id=? AND url=? AND (price IS NOT ? OR list_price IS NOT ?)',
+        args: [it.price, listPrice, now, id, it.url, it.price, listPrice].map(arg),
+      },
+    });
+    reqs.push({
+      type: 'execute',
+      stmt: {
+        sql: 'UPDATE offers SET in_stock=?, updated_at=? WHERE product_id=? AND url=? AND in_stock IS NOT ?',
+        args: [inStock, now, id, it.url, inStock].map(arg),
       },
     });
   }
@@ -54,7 +76,7 @@ export async function tursoUpsert(items: Item[], store: string): Promise<{ sent:
     const j = (await r.json()) as { results?: { type: string; error?: { message?: string } }[] };
     const bad = (j.results ?? []).find((x) => x.type === 'error');
     if (bad) return { sent: 0, error: bad.error?.message ?? 'turso error' };
-    return { sent: reqs.length / 2 };
+    return { sent: reqs.length / 4 };
   } catch (e) {
     return { sent: 0, error: String(e).slice(0, 120) };
   }
