@@ -39,6 +39,11 @@ LOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dispatch-lo
 
 CF_ACCOUNT = "d8144ffa208839893795dbac81f2438f"
 D1_ID = "63fe0a16-276c-493c-9889-d7c971422783"
+# Second write shard (sutoor account, D1 safqa2): noon/amazon-eg/azzam/wayup write here with
+# their OWN daily budget. A dead MAIN read quota must not starve shard hunts (2026-12-03:
+# main reads 121.8% exhausted while sutoor sat at 34% — every mega dispatch was skipped).
+SHARD_ACCOUNT = "8d3e5f42d1547fe22364454f6a57dcf8"
+SHARD_D1_ID = "c1024e3f-7d1d-4c4e-9a0a-f96c3f52e9f9"
 
 WORKFLOWS = [
     # (name, file, min_age_minutes, dispatch inputs)
@@ -73,15 +78,15 @@ def gh_api(path: str, env: dict):
     return json.loads(out.stdout)
 
 
-def d1_read_alive() -> bool:
-    """1-row probe against the safqaeg D1. False while the free read quota
+def d1_read_alive(account: str = CF_ACCOUNT, d1_id: str = D1_ID, label: str = "main") -> bool:
+    """1-row probe against a D1. False while the free read quota
     is exhausted (Cloudflare error 7500 until 00:00 UTC)."""
     sys.path.insert(0, "/opt/muse/skills/custom-connector-setup/bin")
     from dynamic_credentials import add_surrogate_to_request
 
     url = (
-        f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT}"
-        f"/d1/database/{D1_ID}/query"
+        f"https://api.cloudflare.com/client/v4/accounts/{account}"
+        f"/d1/database/{d1_id}/query"
     )
     # COUNT over the tiny settings table actually reads rows, so it trips
     # Cloudflare error 7500 while the free read quota is exhausted
@@ -94,10 +99,10 @@ def d1_read_alive() -> bool:
         with urllib.request.urlopen(req, timeout=30) as resp:
             return resp.status == 200
     except urllib.error.HTTPError as e:
-        log(f"D1 probe HTTP {e.code} — read quota dead or API error; skipping hunts")
+        log(f"D1 probe [{label}] HTTP {e.code} — read quota dead or API error")
         return False
     except Exception as e:  # network etc. — treat as not-alive, stay safe
-        log(f"D1 probe error ({type(e).__name__}) — skipping hunts")
+        log(f"D1 probe [{label}] error ({type(e).__name__})")
         return False
 
 
@@ -124,11 +129,20 @@ def main() -> int:
     env = gh_env()
     now = datetime.now(timezone.utc)
 
+    shard_only = False
     if not force and not d1_read_alive():
-        log("pass skipped: D1 read quota exhausted (renews 00:00 UTC)")
-        return 0
+        # Main D1 reads dead: shard hunts (mega = noon/amazon-eg on sutoor) can still run
+        # on their own budget — dispatch mega only instead of starving everything.
+        if d1_read_alive(SHARD_ACCOUNT, SHARD_D1_ID, "shard"):
+            shard_only = True
+            log("main D1 read quota exhausted; shard alive — dispatching safqa-mega-hunt only")
+        else:
+            log("pass skipped: D1 read quota exhausted on main+shard (renews 00:00 UTC)")
+            return 0
 
     for name, wf_file, min_age_min, inputs in WORKFLOWS:
+        if shard_only and name != "safqa-mega-hunt":
+            continue
         if force and name != force:
             continue
         try:

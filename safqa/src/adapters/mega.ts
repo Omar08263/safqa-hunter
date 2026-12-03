@@ -5,6 +5,7 @@
 // delay (backs off on 429/503, honours Retry-After), jittered retries on transient errors, one consistent
 // session per host (fingerprint + headers + cookie jar fixed for the whole run). A hard refusal
 // (403 / captcha / Robot Check) still stops the store — we never solve captchas, never use paid proxies.
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { gotScraping } from 'got-scraping';
 import { Impit } from 'impit';
 import { Session as ImpersSession } from 'impers';
@@ -51,14 +52,40 @@ function pace(host: string, st: HostState): Promise<void> {
 export interface MegaGot { status: number; text: string; url: string }
 
 /** Per-host timing counters (diagnostics): where does mega-fetch time actually go — network,
- *  throttles, or parsing? Surfaced in health.json so rate claims rest on measured splits. */
-export interface MegaStats { transport: string; fetches: number; fetchMs: number; throttles: number; retries: number; parses: number; parseMs: number }
+ *  throttles, or parsing? Surfaced in health.json so rate claims rest on measured splits.
+ *  emptyPages counts HTTP-200 pages that parsed to ZERO items (soft-block signal, 2026-12-03:
+ *  run 46898155412 fetched 152 amazon pages with 0 items and reported a silent "ok"). */
+export interface MegaStats { transport: string; fetches: number; fetchMs: number; throttles: number; retries: number; parses: number; parseMs: number; emptyPages: number; bytes: number }
 const megaStatsMap = new Map<string, MegaStats>();
 const statsFor = (host: string): MegaStats => {
   let s = megaStatsMap.get(host);
-  if (!s) { s = { transport: TRANSPORT, fetches: 0, fetchMs: 0, throttles: 0, retries: 0, parses: 0, parseMs: 0 }; megaStatsMap.set(host, s); }
+  if (!s) { s = { transport: TRANSPORT, fetches: 0, fetchMs: 0, throttles: 0, retries: 0, parses: 0, parseMs: 0, emptyPages: 0, bytes: 0 }; megaStatsMap.set(host, s); }
   return s;
 };
+
+/** Consecutive empty first-pages per (host, proxy). A broad seed's first page always has
+ *  results on a healthy channel, so repeated 200+0-item first pages = soft block / degraded
+ *  markup, not a dry tail. After EMPTY_BLOCK_AFTER in a row the proxy is treated as refused
+ *  (killed for this run; the store is refused only if every proxy dies this way). */
+export const EMPTY_BLOCK_AFTER = 3;
+const emptyStreak = new Map<string, number>();
+const snapshotSaved = new Set<string>();
+/** Record one parsed page. Returns true when this proxy should stop as soft-blocked. */
+export function noteParsedPage(key: string, store: string, page: number, itemCount: number, html: string): boolean {
+  const ps = statsFor(key);
+  ps.bytes += html.length;
+  if (itemCount > 0) { emptyStreak.set(key, 0); return false; }
+  ps.emptyPages++;
+  if (page !== 1) return false; // deep-page empties are a normal dry tail
+  const streak = (emptyStreak.get(key) ?? 0) + 1;
+  emptyStreak.set(key, streak);
+  if (!snapshotSaved.has(store)) {
+    snapshotSaved.add(store);
+    try { mkdirSync('out', { recursive: true }); writeFileSync(`out/${store}-empty.html`, html); } catch { /* snapshot is best-effort evidence */ }
+  }
+  return streak >= EMPTY_BLOCK_AFTER;
+}
+export function resetEmptyStreaks(): void { emptyStreak.clear(); snapshotSaved.clear(); }
 
 /** Transport for noon/amazon fetches: impit (browser TLS fingerprint) by default; SAFQA_MEGA_TRANSPORT
  *  =impers|got switches transport for A/B measurement. One client/session per host = one consistent
@@ -338,7 +365,9 @@ export async function* noonEg(maxPagesPerSeed = 40, seeds: string[] = NOON_SEEDS
       if (looksLikeChallenge(r.text)) throw Object.assign(new Error('noon challenge page'), { status: 403 });
       const pt0 = Date.now();
       const items = parseNoonEg(r.text);
-      const ps = statsFor(statKey(new URL(url).host, proxy)); ps.parses++; ps.parseMs += Date.now() - pt0;
+      const key = statKey(new URL(url).host, proxy);
+      const ps = statsFor(key); ps.parses++; ps.parseMs += Date.now() - pt0;
+      if (noteParsedPage(key, 'noon', page, items.length, r.text)) throw Object.assign(new Error('noon empty-page soft block (200 with 0 cards, repeated)'), { status: 403 });
       if (items.length) emit(items);
       if (items.length < 20) break; // dry tail: deep pages of niche seeds drag the items/page average
     }
@@ -382,7 +411,8 @@ export function parseAmazonSearch(html: string): Item[] {
     const title = $el.find('h2 span').first().text().trim() || $el.find('h2').first().text().trim();
     const whole = $el.find('.a-price-whole').first().text().replace(/[^\d٠-٩]/g, '');
     const frac = $el.find('.a-price-fraction').first().text().replace(/[^\d٠-٩]/g, '');
-    const price = parsePrice(whole ? `${whole}.${frac || '00'}` : '');
+    // Fallback: some layouts carry the price only in .a-offscreen (screen-reader text).
+    const price = parsePrice(whole ? `${whole}.${frac || '00'}` : $el.find('.a-price .a-offscreen').first().text());
     const listText = $el.find('.a-text-price .a-offscreen').first().text();
     const listPrice = parsePrice(listText);
     if (!title || !plausibleEgp(price)) return;
@@ -408,7 +438,9 @@ export async function* amazonSearch(maxPagesPerSeed = 20, seeds: string[] = AMAZ
       if (looksLikeChallenge(r.text)) throw Object.assign(new Error('amazon challenge page'), { status: 403 });
       const pt0 = Date.now();
       const items = parseAmazonSearch(r.text);
-      const ps = statsFor(statKey(new URL(url).host, proxy)); ps.parses++; ps.parseMs += Date.now() - pt0;
+      const key = statKey(new URL(url).host, proxy);
+      const ps = statsFor(key); ps.parses++; ps.parseMs += Date.now() - pt0;
+      if (noteParsedPage(key, 'amazon-eg', page, items.length, r.text)) throw Object.assign(new Error('amazon empty-page soft block (200 with 0 cards, repeated)'), { status: 403 });
       if (items.length) emit(items);
       if (items.length < 10) break; // dry tail
     }

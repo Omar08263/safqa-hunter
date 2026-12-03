@@ -91,3 +91,30 @@ describe('parallelSeeds', () => {
     expect(AMAZON_SEEDS.length).toBeGreaterThanOrEqual(140); // 140+ seeds × 20 pages × ~48 = 134k ceiling
   });
 });
+
+import { noteParsedPage, resetEmptyStreaks, EMPTY_BLOCK_AFTER, megaStats, resetMegaStats } from '../src/adapters/mega.ts';
+
+describe('empty-page soft-block detection (2026-12-03: 152 pages, 0 items, silent ok)', () => {
+  it('three consecutive empty first pages on one proxy trip the block; a good page resets', () => {
+    resetEmptyStreaks(); resetMegaStats();
+    const k = 'www.amazon.eg via socks5://127.0.0.1:40000';
+    expect(noteParsedPage(k, 'amazon-eg', 1, 0, '<html>stub</html>')).toBe(false);
+    expect(noteParsedPage(k, 'amazon-eg', 1, 0, '<html>stub</html>')).toBe(false);
+    expect(noteParsedPage(k, 'amazon-eg', 1, 0, '<html>stub</html>')).toBe(true); // EMPTY_BLOCK_AFTER = 3
+    expect(EMPTY_BLOCK_AFTER).toBe(3);
+    resetEmptyStreaks();
+    expect(noteParsedPage(k, 'amazon-eg', 1, 0, 'x')).toBe(false);
+    expect(noteParsedPage(k, 'amazon-eg', 1, 48, 'x')).toBe(false); // good page resets streak
+    expect(noteParsedPage(k, 'amazon-eg', 1, 0, 'x')).toBe(false);
+    expect(noteParsedPage(k, 'amazon-eg', 3, 0, 'x')).toBe(false); // deep-page empty = dry tail, never a block
+    expect(megaStats()[k]!.emptyPages).toBe(6); // 3 tripped + 1 + 1 + 1 deep-page empty
+  });
+  it('amazon price falls back to .a-offscreen when whole/fraction are absent', () => {
+    const card = `<div data-component-type="s-search-result" data-asin="B0TEST9999">
+      <h2><a href="/dp/B0TEST9999"><span>Fallback Price Item</span></a></h2>
+      <span class="a-price"><span class="a-offscreen">EGP 1,299.00</span></span></div>`;
+    const items = parseAmazonSearch(`<html><body>${card}</body></html>`);
+    expect(items).toHaveLength(1);
+    expect(items[0]!.price).toBe(1299);
+  });
+});

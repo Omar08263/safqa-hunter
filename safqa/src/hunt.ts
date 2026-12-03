@@ -73,6 +73,9 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
   const unknownUrls = new Set<string>();
   const forget = (u: string) => { const p = (st.urls[s.id] ?? {})[u]; if (p) { delete p.hash; delete p.sentAt; delete p.price; delete p.inStock; } };
   sink.onResults = (items, sts) => items.forEach((it, i) => { if (sts[i] === 'unknown_store') { unknownUrls.add(it.url); forget(it.url); } });
+  // Deferred (priority-2) items dropped on budget stop were never written: forget their
+  // fingerprint so the next run re-sends them instead of suppressing them as "unchanged".
+  sink.onDropped = (items) => items.forEach((it) => forget(it.url));
   const endStatus = () => (sink.stats.unknownStop ? 'unknown-store' : sink.stats.budgetStop ? 'budget' : 'ok');
   const unknownNote = 'Worker does not know this store id (unknown_store): register it in STORE_NAMES';
   const seen = (st.urls[s.id] ??= {});
@@ -107,9 +110,13 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
     // snapshots existed (hash but no price) only establish the baseline — no false 'new' flood.
     const evs: ChangeEvent[] = !prev ? [{ kind: 'new', to: it.price ?? undefined }] : prev.price == null ? [] : classifyChange(prev, it).filter(significant);
     if (evs.length) { countEvents(events, evs); if (evLog.length < 500) for (const e of evs.filter((x) => x.kind !== 'new')) evLog.push(JSON.stringify({ at: new Date().toISOString(), store: s.id, url: it.url, title: it.title.slice(0, 80), ...e })); }
-    const ok = await sink.add(it);
+    // Write priority (Omar 2026-12-02): offers (drop/restock) first, then new products,
+    // then everything else (rises/sold-outs/coverage) — deferred until offers+new are sent.
+    const prio = evs.some((e) => e.kind === 'drop' || e.kind === 'restock') ? 0 : evs.some((e) => e.kind === 'new') ? 1 : 2;
+    const ok = await sink.add(it, prio as 0 | 1 | 2);
     seen[it.url] = { ...(prev ?? { first: Date.now() }), last: Date.now(), hash: h, fails: 0, sentAt: Date.now(), price: it.price ?? undefined, inStock: it.inStock, changes: (prev?.changes ?? 0) + (prev?.hash && prev.hash !== h ? 1 : 0), scrapeStatus: 'ok', ...keepValidators };
     if (unknownUrls.has(it.url)) forget(it.url); // this very item was in the batch the Worker answered unknown_store to
+    if (!ok) forget(it.url); // sink refused it (budget/unknown stop): never mark unsent items as sent
     return ok;
   };
 
@@ -129,7 +136,7 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
       if (status && THROTTLE_STATUSES.has(status)) { noteRefusal(Math.min(ra ?? cooldownMs((st.refusals[s.id] ?? 0) + 1), 24 * H)); await sink.flush(); run.sink = sink.stats; run.groups = keys.size; return done('refused', `${partial}HTTP ${status} (Retry-After honoured)${run.fetched > 0 ? ` after ${run.fetched} fetched` : ''}`); }
       throw e;
     }
-    await sink.flush(); run.sink = sink.stats; run.groups = keys.size; run.anomalies = countAnomalies(priced);
+    await sink.flush(); await sink.flushDeferred(); run.sink = sink.stats; run.groups = keys.size; run.anomalies = countAnomalies(priced);
     if (s.kind === 'nooneg' || s.kind === 'amazonsearch') run.mega = { ...megaStats(), acceptMs };
     if (run.fetched > 0) st.refusals[s.id] = 0; // store answered: reset the escalation ladder
     return done(endStatus(), sink.stats.unknownStop ? unknownNote : undefined);
@@ -261,7 +268,7 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
   });
   try { await crawler.run(queue.map((url) => ({ url, uniqueKey: url }))); }
   finally { try { await requestQueue.drop(); } catch { /* in-memory queue: best-effort cleanup */ } }
-  await sink.flush();
+  await sink.flush(); await sink.flushDeferred();
   // Extraction-break detection: pages answered but nothing extracted → the store likely changed its
   // markup. Keep one HTML snapshot in the run artifact so the extractor can be repaired from evidence.
   if (!refused && run.fetched >= 10 && run.extracted === 0 && firstHtml) {
