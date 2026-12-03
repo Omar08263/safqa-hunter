@@ -20,7 +20,7 @@ export function sinkTarget(store: string, cfg: { api: string; token: string; sha
 }
 import type { Item } from './extract/jsonld.ts';
 
-export interface SinkStats { sent: number; created: number; merged: number; rejected: number; unknown: number; budgetStop: boolean; unknownStop: boolean; pausedStop?: boolean; failedBatches?: number; lastUsed?: number; tursoSent?: number; tursoErrors?: number; deferred?: number; dropped?: number; sentHi?: number; sentLo?: number }
+export interface SinkStats { sent: number; created: number; merged: number; rejected: number; unknown: number; budgetStop: boolean; unknownStop: boolean; pausedStop?: boolean; failedBatches?: number; lastUsed?: number; tursoSent?: number; tursoErrors?: number; deferred?: number; dropped?: number; sentHi?: number; sentLo?: number; overflow?: number }
 /** The Worker answers `unknown_store` for a store id it has no entry for. After this many such answers with nothing accepted, the store run stops: crawling on only burns requests (and, before this guard, silently marked every URL as sent). */
 export const UNKNOWN_STOP_AFTER = 12;
 /** Max batch POSTs in flight at once. The Worker caps each batch at 6 items; pipelining
@@ -94,19 +94,21 @@ export class Sink {
           // whole batch dropped made the hunter forget fingerprints of items actually
           // written to D1 (re-sent next cycle, burning write budget).
           const pre = j.results ?? [];
-          if (pre.length) { for (const x of pre) { this.stats.sent++; if (x.status === 'created') this.stats.created++; else if (x.status === 'merged') this.stats.merged++; } this.onResults?.(items.slice(0, pre.length), pre.map((x) => x.status)); }
+          if (pre.length) { for (const x of pre) { this.stats.sent++; if (x.status === 'created') this.stats.created++; else if (x.status === 'merged') this.stats.merged++; else if (x.status === 'overflow') this.stats.overflow = (this.stats.overflow ?? 0) + 1; } this.onResults?.(items.slice(0, pre.length), pre.map((x) => x.status)); }
           const tail = items.slice(pre.length);
           this.stats.dropped = (this.stats.dropped ?? 0) + tail.length; this.onDropped?.(tail); this.dropDeferred(); return;
         }
         const results = j.results ?? [];
-        for (const x of results) { this.stats.sent++; if (tier === 'hi') this.stats.sentHi = (this.stats.sentHi ?? 0) + 1; else this.stats.sentLo = (this.stats.sentLo ?? 0) + 1; if (x.status === 'created') this.stats.created++; else if (x.status === 'merged') this.stats.merged++; else if (x.status === 'unknown_store') this.stats.unknown++; else this.stats.rejected++; }
+        for (const x of results) { this.stats.sent++; if (tier === 'hi') this.stats.sentHi = (this.stats.sentHi ?? 0) + 1; else this.stats.sentLo = (this.stats.sentLo ?? 0) + 1; if (x.status === 'created') this.stats.created++; else if (x.status === 'merged') this.stats.merged++; else if (x.status === 'overflow') this.stats.overflow = (this.stats.overflow ?? 0) + 1; else if (x.status === 'unknown_store') this.stats.unknown++; else this.stats.rejected++; }
         // Audit B-03: a truncated batch (Worker room < items) returns fewer results than items.
         // Report the aligned prefix via onResults and the truncated tail via onDropped.
         if (results.length) this.onResults?.(items.slice(0, results.length), results.map((x) => x.status));
         if (results.length < items.length) { const tail = items.slice(results.length); this.stats.dropped = (this.stats.dropped ?? 0) + tail.length; this.onDropped?.(tail); }
         // Turso dual-write (shadow): mirror exactly what D1 accepted; failure never fails the hunt.
         // Fire-and-forget so the accept loop is not serialized behind Turso latency; flush() awaits.
-        const accepted = items.filter((_, i) => results[i]?.status === 'created' || results[i]?.status === 'merged');
+        // Phase C: overflow items (captured to Neon because D1 budget was dead) mirror too —
+        // Turso is the heavy catalogue, so they are captured there immediately as well.
+        const accepted = items.filter((_, i) => results[i]?.status === 'created' || results[i]?.status === 'merged' || results[i]?.status === 'overflow');
         if (accepted.length) {
           this.tursoPending.push(tursoUpsert(accepted, this.store).then((t) => {
             this.stats.tursoSent = (this.stats.tursoSent ?? 0) + t.sent;
