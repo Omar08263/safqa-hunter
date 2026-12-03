@@ -47,6 +47,11 @@ describe('Arabic digits + price parsing', () => {
     expect(parsePrice('١٢٥٠٫٥')).toBe(1250.5);
     expect(parsePrice('')).toBeNull();
     expect(parsePrice(0)).toBeNull();
+    // Audit 2026-12-03 (A-21): installments are not prices; ranges take the first amount.
+    expect(parsePrice('EGP 108.25 x 12')).toBeNull();
+    expect(parsePrice('108.25 × 12 شهريًا')).toBeNull();
+    expect(parsePrice('EGP 100 – EGP 200')).toBe(100);
+    expect(parsePrice('EGP 1,299.00')).toBe(1299);
   });
 });
 

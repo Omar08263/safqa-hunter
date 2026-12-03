@@ -39,6 +39,17 @@ export function loadState(): State {
  *  Oversized sitemap caches are truncated to SITEMAP_CACHE_MAX entries on the way out. */
 export async function saveState(s: State): Promise<void> {
   mkdirSync(dirname(FILE), { recursive: true });
+  // Audit 2026-12-03 (B-16): prune URL fingerprints not seen for 30 days — state.urls grew
+  // unbounded (dead products kept forever, state file + memory balloon). A pruned URL that
+  // reappears is simply treated as new (one extra send, no correctness loss).
+  const cutoff = Date.now() - 30 * 86400_000;
+  for (const store of Object.keys(s.urls)) {
+    const rec = s.urls[store]!;
+    for (const url of Object.keys(rec)) {
+      const u = rec[url]!;
+      if ((u.last ?? u.sentAt ?? u.first ?? 0) < cutoff) delete rec[url];
+    }
+  }
   // Audit 2026-12-03 (B-15): write to a temp file and rename atomically — a kill mid-save
   // (CI timeout/cancel) previously left truncated JSON, and loadState's silent fallback to
   // empty state forgot every fingerprint (full-catalog re-send burning the write budget).

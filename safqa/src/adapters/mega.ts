@@ -67,7 +67,7 @@ const statsFor = (host: string): MegaStats => {
  *  results on a healthy channel, so repeated 200+0-item first pages = soft block / degraded
  *  markup, not a dry tail. After EMPTY_BLOCK_AFTER in a row the proxy is treated as refused
  *  (killed for this run; the store is refused only if every proxy dies this way). */
-export const EMPTY_BLOCK_AFTER = 3;
+export const EMPTY_BLOCK_AFTER = 5;
 const emptyStreak = new Map<string, number>();
 const snapshotSaved = new Set<string>();
 /** Record one parsed page. Returns true when this proxy should stop as soft-blocked. */
@@ -77,6 +77,10 @@ export function noteParsedPage(key: string, store: string, page: number, itemCou
   if (itemCount > 0) { emptyStreak.set(key, 0); return false; }
   ps.emptyPages++;
   if (page !== 1) return false; // deep-page empties are a normal dry tail
+  // Audit 2026-12-03 (A-20): a large page (>50 KB) with 0 parsed cards is a real category
+  // page (niche/JS-heavy), not a soft-block stub — never count it toward the kill streak.
+  // Block stubs are small. Legitimately empty niche seeds must not kill a healthy proxy.
+  if (html.length > 50_000) return false;
   const streak = (emptyStreak.get(key) ?? 0) + 1;
   emptyStreak.set(key, streak);
   if (!snapshotSaved.has(store)) {

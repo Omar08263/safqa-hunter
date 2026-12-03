@@ -28,6 +28,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -92,18 +93,24 @@ def d1_read_alive(account: str = CF_ACCOUNT, d1_id: str = D1_ID, label: str = "m
     # Cloudflare error 7500 while the free read quota is exhausted
     # (a bare SELECT 1 reads 0 rows and passes even when quota is dead).
     body = json.dumps({"sql": "SELECT COUNT(*) AS c FROM settings"}).encode()
-    req = urllib.request.Request(url, data=body, method="POST")
-    req.add_header("Content-Type", "application/json")
-    add_surrogate_to_request(req, "custom.cloudflare", allowed_hosts=["api.cloudflare.com"])
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return resp.status == 200
-    except urllib.error.HTTPError as e:
-        log(f"D1 probe [{label}] HTTP {e.code} — read quota dead or API error")
-        return False
-    except Exception as e:  # network etc. — treat as not-alive, stay safe
-        log(f"D1 probe [{label}] error ({type(e).__name__})")
-        return False
+    # Audit 2026-12-03 (B-25): a transient network error must not read as "quota dead"
+    # (that silently stopped all hunting). Retry the probe 3x; only a persistent
+    # failure (or an HTTP error from Cloudflare itself) counts as not-alive.
+    for attempt in range(3):
+        req = urllib.request.Request(url, data=body, method="POST")
+        req.add_header("Content-Type", "application/json")
+        add_surrogate_to_request(req, "custom.cloudflare", allowed_hosts=["api.cloudflare.com"])
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return resp.status == 200
+        except urllib.error.HTTPError as e:
+            log(f"D1 probe [{label}] HTTP {e.code} — read quota dead or API error")
+            return False
+        except Exception as e:  # network etc. — retry before declaring dead
+            log(f"D1 probe [{label}] error ({type(e).__name__}) attempt {attempt + 1}/3")
+            if attempt < 2:
+                time.sleep(5)
+    return False
 
 
 def latest_runs(wf_file: str, env: dict) -> list:

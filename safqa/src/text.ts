@@ -13,11 +13,18 @@ export function toLatinDigits(s: string): string {
   return s.replace(/[٠-٩۰-۹]/g, (d) => DIGIT_MAP.get(d) ?? d);
 }
 
-/** Parse a price from free text: Arabic digits, thousands separators (`,` `٬`), decimal `٫`. */
+/** Parse a price from free text: Arabic digits, thousands separators (`,` `٬`), decimal `٫`.
+ * Audit 2026-12-03 (A-21): installment texts ("EGP 108.25 x 12", "شهريًا") and price ranges
+ * ("EGP 100 – EGP 200") must never become a price — concatenating their digits produced a
+ * fake 108 EGP "deal" (or 100200 EGP). Installments → null; ranges → first amount only. */
 export function parsePrice(v: unknown): number | null {
   if (v == null || v === '') return null;
   if (typeof v === 'number') return Number.isFinite(v) && v > 0 ? v : null;
-  const cleaned = toLatinDigits(String(v)).replace(/٬/g, ',').replace(/٫/g, '.').replace(/[^\d.,]/g, '').replace(/,/g, '');
+  const raw = toLatinDigits(String(v));
+  if (/\d\s*[x×]\s*\d|per\s*month|monthly|شهري|قسط|تقسيط/i.test(raw)) return null;
+  const range = raw.match(/([\d][\d,٬]*(?:[.٫]\d+)?)\s*[–—-]\s*(?:EGP|ج\.?م\.?)?\s*[\d]/i);
+  const src = range ? range[1]! : raw;
+  const cleaned = src.replace(/٬/g, ',').replace(/٫/g, '.').replace(/[^\d.,]/g, '').replace(/,/g, '');
   const n = Number(cleaned);
   return Number.isFinite(n) && n > 0 ? n : null;
 }

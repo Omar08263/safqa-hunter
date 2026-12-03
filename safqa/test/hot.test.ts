@@ -35,6 +35,7 @@ vi.mock('../src/sink.ts', () => ({
       return true;
     }
     async flush() { state.flushed.push(this.store); const items = this.buf.splice(0); this.onResults?.(items, items.map(() => 'created')); }
+    async flushDeferred() { /* audit 2026-12-03 (A-22): hot lane flushes deferred too */ }
   },
 }));
 vi.mock('../src/http.ts', async (orig) => {

@@ -12,7 +12,7 @@ describe('streamed state save', () => {
   it('round-trips and truncates oversized sitemap caches', async () => {
     const big = Array.from({ length: SITEMAP_CACHE_MAX + 5000 }, (_, i) => ({ loc: `https://x.example/p/${i}`, alternates: {} }));
     await saveState({
-      urls: { btech: { 'https://btech.com/p/1': { first: 1, hash: 'abc', sentAt: 2, changes: 3, scrapeStatus: 'ok' } } },
+      urls: { btech: { 'https://btech.com/p/1': { first: Date.now(), hash: 'abc', sentAt: Date.now(), changes: 3, scrapeStatus: 'ok' } } },
       etags: { 'https://x.example/sitemap.xml': 'W/"1"' },
       refusedUntil: {}, refusals: {},
       sitemapCache: { 'https://x.example/sitemap.xml': { etag: 'W/"1"', entries: big } },
@@ -21,7 +21,7 @@ describe('streamed state save', () => {
     const parsed = JSON.parse(raw);
     expect(parsed.sitemapCache['https://x.example/sitemap.xml'].entries).toHaveLength(SITEMAP_CACHE_MAX);
     const loaded = loadState();
-    expect(loaded.urls.btech?.['https://btech.com/p/1']).toMatchObject({ hash: 'abc', sentAt: 2, changes: 3, scrapeStatus: 'ok' });
+    expect(loaded.urls.btech?.['https://btech.com/p/1']).toMatchObject({ hash: 'abc', changes: 3, scrapeStatus: 'ok' });
     expect(loaded.etags['https://x.example/sitemap.xml']).toBe('W/"1"');
   });
 });

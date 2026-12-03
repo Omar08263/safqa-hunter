@@ -65,7 +65,7 @@ export async function hotLane(o: { minutes?: number; perStore?: number; dry?: bo
       }
       const plan = cached.urls;
       const offset = plan.length > perStore ? ((cycle - 1) * perStore) % plan.length : 0;
-      const urls = [...plan.slice(offset, offset + perStore), ...plan.slice(0, Math.max(0, perStore - (plan.length - offset)))];
+      const urls = [...new Set([...plan.slice(offset, offset + perStore), ...plan.slice(0, Math.max(0, perStore - (plan.length - offset)))])];
       if (!urls.length) return;
       const st0 = Date.now();
       const sc: HotStoreStats = { checked: 0, changed: 0, sent: 0, missed: 0, refused: 0, reasons: {}, ms: 0 };
@@ -82,8 +82,8 @@ export async function hotLane(o: { minutes?: number; perStore?: number; dry?: bo
       // keeps the exact sequential semantics (no overlapping flush POSTs, budgetStop
       // observed by every later add).
       let sinkChain: Promise<unknown> = Promise.resolve();
-      const send = (item: Parameters<Sink['add']>[0]) => {
-        const r = sinkChain.then(() => sink.add(item));
+      const send = (item: Parameters<Sink['add']>[0], prio: 0 | 1 | 2 = 1) => {
+        const r = sinkChain.then(() => sink.add(item, prio));
         sinkChain = r.then(() => undefined, () => undefined);
         return r;
       };
@@ -107,11 +107,14 @@ export async function hotLane(o: { minutes?: number; perStore?: number; dry?: bo
           const known = (p as { price?: number | null }).price ?? null;
           if (known != null && item.price === known) return; // unchanged: zero writes
           changed++; sc.changed++;
-          if (await send(item)) pendingMarks.push({ p: p as { url: string; price?: number | null }, price: item.price });
+          // Audit 2026-12-03 (A-22): hot-lane writes carry priority too — a drop vs the
+          // plan price is prio 0, everything else prio 1; never let rises compete equally.
+          if (await send(item, known != null && item.price < known ? 0 : 1)) pendingMarks.push({ p: p as { url: string; price?: number | null }, price: item.price });
         } catch { miss('error'); }
       });
       await sinkChain;
       await sink.flush();
+      await sink.flushDeferred();
       for (const m of pendingMarks) if (delivered.get(m.p.url) === m.price) { m.p.price = m.price; sent++; sc.sent++; }
       sc.ms = Date.now() - st0;
       cycleStores[store] = sc;

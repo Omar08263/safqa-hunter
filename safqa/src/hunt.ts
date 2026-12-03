@@ -112,7 +112,10 @@ export async function huntStore(s: Store, st: State, o: { max?: number; dry: boo
     if (evs.length) { countEvents(events, evs); if (evLog.length < 500) for (const e of evs.filter((x) => x.kind !== 'new')) evLog.push(JSON.stringify({ at: new Date().toISOString(), store: s.id, url: it.url, title: it.title.slice(0, 80), ...e })); }
     // Write priority (Omar 2026-12-02): offers (drop/restock) first, then new products,
     // then everything else (rises/sold-outs/coverage) — deferred until offers+new are sent.
-    const prio = evs.some((e) => e.kind === 'drop' || e.kind === 'restock') ? 0 : evs.some((e) => e.kind === 'new') ? 1 : 2;
+    // Audit 2026-12-03 (A-19): a legacy snapshot without a price (prev.price == null) cannot
+    // classify the move — treat it as prio 1, never defer it as coverage: a real drop against
+    // the site price was being dropped at budget exhaustion.
+    const prio = evs.some((e) => e.kind === 'drop' || e.kind === 'restock') ? 0 : evs.some((e) => e.kind === 'new') || (prev && prev.price == null) ? 1 : 2;
     const ok = await sink.add(it, prio as 0 | 1 | 2);
     seen[it.url] = { ...(prev ?? { first: Date.now() }), last: Date.now(), hash: h, fails: 0, sentAt: Date.now(), price: it.price ?? undefined, inStock: it.inStock, changes: (prev?.changes ?? 0) + (prev?.hash && prev.hash !== h ? 1 : 0), scrapeStatus: 'ok', ...keepValidators };
     if (unknownUrls.has(it.url)) forget(it.url); // this very item was in the batch the Worker answered unknown_store to

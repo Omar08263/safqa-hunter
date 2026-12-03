@@ -1,0 +1,149 @@
+2026-12-02T14:02:58Z safqa-mega-hunt: last run 193m ago — due
+2026-12-02T14:03:01Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-02T14:03:03Z safqa-feed-hunt: last run 476m ago — due
+2026-12-02T14:03:06Z safqa-feed-hunt: dispatched safqa-feed-hunt.yml via workflow_dispatch
+2026-12-02T14:03:08Z safqa-hunt: last run 532m ago (< 1380m) — skipped
+2026-12-02T14:03:10Z safqa-hot-lane: run 46848077073 already in_progress — skipped
+2026-12-02T14:03:12Z safqa-mega-hunt: run 46898155412 already in_progress — skipped
+2026-12-02T14:04:10Z D1 probe HTTP 400 — read quota dead or API error; skipping hunts
+2026-12-02T14:04:10Z pass skipped: D1 read quota exhausted (renews 00:00 UTC)
+2026-12-02T14:18:00Z safqa-mega-hunt: run 46898155412 already in_progress — skipped
+2026-12-02T14:18:02Z safqa-feed-hunt: last run 15m ago (< 115m) — skipped
+2026-12-02T14:18:04Z safqa-hunt: last run 547m ago (< 1380m) — skipped
+2026-12-02T14:18:07Z safqa-hot-lane: run 46848077073 already in_progress — skipped
+2026-12-02T14:47:53Z D1 probe HTTP 400 — read quota dead or API error; skipping hunts
+2026-12-02T14:47:53Z pass skipped: D1 read quota exhausted (renews 00:00 UTC)
+2026-12-02T15:17:57Z D1 probe HTTP 400 — read quota dead or API error; skipping hunts
+2026-12-02T15:17:57Z pass skipped: D1 read quota exhausted (renews 00:00 UTC)
+2026-12-02T15:48:01Z safqa-mega-hunt: last run 105m ago — due
+2026-12-02T15:48:06Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-02T15:48:08Z safqa-feed-hunt: last run 105m ago (< 115m) — skipped
+2026-12-02T15:48:10Z safqa-hunt: last run 637m ago (< 1380m) — skipped
+2026-12-02T15:48:12Z safqa-hot-lane: run 46909825623 already in_progress — skipped
+2026-12-02T16:17:58Z safqa-mega-hunt: last run 30m ago (< 55m) — skipped
+2026-12-02T16:17:59Z safqa-feed-hunt: last run 135m ago — due
+2026-12-02T16:18:03Z safqa-feed-hunt: dispatched safqa-feed-hunt.yml via workflow_dispatch
+2026-12-02T16:18:06Z safqa-hunt: last run 667m ago (< 1380m) — skipped
+2026-12-02T16:18:08Z safqa-hot-lane: run 46909825623 already in_progress — skipped
+2026-12-02T16:47:56Z safqa-mega-hunt: last run 60m ago — due
+2026-12-02T16:48:00Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-02T16:48:02Z safqa-feed-hunt: last run 30m ago (< 115m) — skipped
+2026-12-02T16:48:04Z safqa-hunt: last run 697m ago (< 1380m) — skipped
+2026-12-02T16:48:06Z safqa-hot-lane: run 46909825623 already in_progress — skipped
+2026-12-02T17:17:57Z safqa-mega-hunt: last run 30m ago (< 55m) — skipped
+2026-12-02T17:18:00Z safqa-feed-hunt: last run 60m ago (< 115m) — skipped
+2026-12-02T17:18:02Z safqa-hunt: last run 727m ago (< 1380m) — skipped
+2026-12-02T17:18:05Z safqa-hot-lane: run 46909825623 already in_progress — skipped
+2026-12-02T17:47:55Z safqa-mega-hunt: last run 60m ago — due
+2026-12-02T17:47:58Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-02T17:48:01Z safqa-feed-hunt: last run 90m ago (< 115m) — skipped
+2026-12-02T17:48:02Z safqa-hunt: last run 757m ago (< 1380m) — skipped
+2026-12-02T17:48:04Z safqa-hot-lane: run 46909825623 already in_progress — skipped
+2026-12-02T18:17:57Z D1 probe HTTP 400 — read quota dead or API error; skipping hunts
+2026-12-02T18:17:57Z pass skipped: D1 read quota exhausted (renews 00:00 UTC)
+2026-12-02T18:47:53Z D1 probe HTTP 400 — read quota dead or API error; skipping hunts
+2026-12-02T18:47:53Z pass skipped: D1 read quota exhausted (renews 00:00 UTC)
+2026-12-02T19:17:57Z safqa-mega-hunt: last run 90m ago — due
+2026-12-02T19:18:01Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-02T19:18:03Z safqa-feed-hunt: last run 180m ago — due
+2026-12-02T19:18:06Z safqa-feed-hunt: dispatched safqa-feed-hunt.yml via workflow_dispatch
+2026-12-02T19:18:08Z safqa-hunt: last run 847m ago (< 1380m) — skipped
+2026-12-02T19:18:10Z safqa-hot-lane: run 46909825623 already in_progress — skipped
+2026-12-02T19:47:58Z safqa-mega-hunt: last run 30m ago (< 55m) — skipped
+2026-12-02T19:48:00Z safqa-feed-hunt: last run 30m ago (< 115m) — skipped
+2026-12-02T19:48:02Z safqa-hunt: last run 877m ago (< 1380m) — skipped
+2026-12-02T19:48:03Z safqa-hot-lane: run 46909825623 already in_progress — skipped
+2026-12-02T20:17:56Z D1 probe HTTP 400 — read quota dead or API error; skipping hunts
+2026-12-02T20:17:56Z pass skipped: D1 read quota exhausted (renews 00:00 UTC)
+2026-12-02T20:47:57Z safqa-mega-hunt: last run 90m ago — due
+2026-12-02T20:48:01Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-02T20:48:04Z safqa-feed-hunt: last run 90m ago (< 115m) — skipped
+2026-12-02T20:48:06Z safqa-hunt: last run 937m ago (< 1380m) — skipped
+2026-12-02T20:48:09Z safqa-hot-lane: run 46909825623 already in_progress — skipped
+2026-12-02T21:18:01Z safqa-mega-hunt: last run 30m ago (< 55m) — skipped
+2026-12-02T21:18:03Z safqa-feed-hunt: last run 120m ago — due
+2026-12-02T21:18:07Z safqa-feed-hunt: dispatched safqa-feed-hunt.yml via workflow_dispatch
+2026-12-02T21:18:10Z safqa-hunt: last run 967m ago (< 1380m) — skipped
+2026-12-02T21:18:12Z safqa-hot-lane: run 46969100637 already in_progress — skipped
+2026-12-02T21:47:58Z safqa-mega-hunt: last run 60m ago — due
+2026-12-02T21:48:02Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-02T21:48:04Z safqa-feed-hunt: last run 30m ago (< 115m) — skipped
+2026-12-02T21:48:06Z safqa-hunt: last run 997m ago (< 1380m) — skipped
+2026-12-02T21:48:08Z safqa-hot-lane: run 46969100637 already in_progress — skipped
+2026-12-02T22:17:57Z D1 probe HTTP 400 — read quota dead or API error; skipping hunts
+2026-12-02T22:17:57Z pass skipped: D1 read quota exhausted (renews 00:00 UTC)
+2026-12-02T22:47:59Z D1 probe HTTP 400 — read quota dead or API error; skipping hunts
+2026-12-02T22:47:59Z pass skipped: D1 read quota exhausted (renews 00:00 UTC)
+2026-12-02T23:18:00Z D1 probe HTTP 400 — read quota dead or API error; skipping hunts
+2026-12-02T23:18:00Z pass skipped: D1 read quota exhausted (renews 00:00 UTC)
+2026-12-02T23:48:01Z D1 probe HTTP 400 — read quota dead or API error; skipping hunts
+2026-12-02T23:48:01Z pass skipped: D1 read quota exhausted (renews 00:00 UTC)
+2026-12-03T00:17:55Z safqa-mega-hunt: last run 150m ago — due
+2026-12-03T00:17:59Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-03T00:18:00Z safqa-feed-hunt: last run 180m ago — due
+2026-12-03T00:18:03Z safqa-feed-hunt: dispatched safqa-feed-hunt.yml via workflow_dispatch
+2026-12-03T00:18:04Z safqa-hunt: run 46980139739 already in_progress — skipped
+2026-12-03T00:18:05Z safqa-hot-lane: run 46969100637 already in_progress — skipped
+2026-12-03T00:48:00Z safqa-mega-hunt: last run 30m ago (< 55m) — skipped
+2026-12-03T00:48:04Z safqa-feed-hunt: last run 30m ago (< 115m) — skipped
+2026-12-03T00:48:07Z safqa-hunt: last run 169m ago (< 1380m) — skipped
+2026-12-03T00:48:11Z safqa-hot-lane: run 46969100637 already in_progress — skipped
+2026-12-03T01:18:01Z safqa-mega-hunt: last run 60m ago — due
+2026-12-03T01:18:07Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-03T01:18:11Z safqa-feed-hunt: last run 60m ago (< 115m) — skipped
+2026-12-03T01:18:14Z safqa-hunt: last run 199m ago (< 1380m) — skipped
+2026-12-03T01:18:17Z safqa-hot-lane: run 46969100637 already in_progress — skipped
+2026-12-03T01:47:58Z D1 probe HTTP 400 — read quota dead or API error; skipping hunts
+2026-12-03T01:47:58Z pass skipped: D1 read quota exhausted (renews 00:00 UTC)
+2026-12-03T02:17:55Z safqa-mega-hunt: last run 60m ago — due
+2026-12-03T02:17:58Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-03T02:17:59Z safqa-feed-hunt: last run 120m ago — due
+2026-12-03T02:18:02Z safqa-feed-hunt: dispatched safqa-feed-hunt.yml via workflow_dispatch
+2026-12-03T02:18:03Z safqa-hunt: last run 259m ago (< 1380m) — skipped
+2026-12-03T02:18:04Z safqa-hot-lane: run 46969100637 already in_progress — skipped
+2026-12-03T02:47:53Z D1 probe HTTP 400 — read quota dead or API error; skipping hunts
+2026-12-03T02:47:53Z pass skipped: D1 read quota exhausted (renews 00:00 UTC)
+2026-12-03T03:18:03Z safqa-mega-hunt: last run 60m ago — due
+2026-12-03T03:18:06Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-03T03:18:08Z safqa-feed-hunt: last run 60m ago (< 115m) — skipped
+2026-12-03T03:18:11Z safqa-hunt: last run 319m ago (< 1380m) — skipped
+2026-12-03T03:18:14Z safqa-hot-lane: run 47022963012 already in_progress — skipped
+2026-12-03T03:47:55Z safqa-mega-hunt: last run 6m ago (< 55m) — skipped
+2026-12-03T03:47:56Z safqa-feed-hunt: last run 90m ago (< 115m) — skipped
+2026-12-03T03:47:58Z safqa-hunt: last run 349m ago (< 1380m) — skipped
+2026-12-03T03:47:59Z safqa-hot-lane: run 47022963012 already in_progress — skipped
+2026-12-03T04:18:02Z D1 probe HTTP 400 — read quota dead or API error; skipping hunts
+2026-12-03T04:18:02Z pass skipped: D1 read quota exhausted (renews 00:00 UTC)
+2026-12-03T04:47:56Z D1 probe [main] HTTP 400 — read quota dead or API error
+2026-12-03T04:47:57Z D1 probe [shard] HTTP 400 — read quota dead or API error
+2026-12-03T04:47:57Z pass skipped: D1 read quota exhausted on main+shard (renews 00:00 UTC)
+2026-12-03T05:17:53Z D1 probe [main] HTTP 400 — read quota dead or API error
+2026-12-03T05:17:54Z D1 probe [shard] HTTP 400 — read quota dead or API error
+2026-12-03T05:17:54Z pass skipped: D1 read quota exhausted on main+shard (renews 00:00 UTC)
+2026-12-03T05:47:56Z safqa-mega-hunt: last run 82m ago — due
+2026-12-03T05:47:59Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-03T05:48:01Z safqa-feed-hunt: last run 210m ago — due
+2026-12-03T05:48:04Z safqa-feed-hunt: dispatched safqa-feed-hunt.yml via workflow_dispatch
+2026-12-03T05:48:07Z safqa-hunt: last run 469m ago (< 1380m) — skipped
+2026-12-03T05:48:08Z safqa-hot-lane: run 47022963012 already in_progress — skipped
+2026-12-03T06:17:54Z safqa-mega-hunt: last run 30m ago (< 55m) — skipped
+2026-12-03T06:17:56Z safqa-feed-hunt: last run 30m ago (< 115m) — skipped
+2026-12-03T06:17:57Z safqa-hunt: last run 499m ago (< 1380m) — skipped
+2026-12-03T06:17:59Z safqa-hot-lane: run 47022963012 already in_progress — skipped
+2026-12-03T06:48:01Z safqa-mega-hunt: last run 60m ago — due
+2026-12-03T06:48:06Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-03T06:48:09Z safqa-feed-hunt: last run 60m ago (< 115m) — skipped
+2026-12-03T06:48:12Z safqa-hunt: last run 529m ago (< 1380m) — skipped
+2026-12-03T06:48:14Z safqa-hot-lane: run 47022963012 already in_progress — skipped
+2026-12-03T07:17:56Z safqa-mega-hunt: last run 30m ago (< 55m) — skipped
+2026-12-03T07:17:58Z safqa-feed-hunt: last run 15m ago (< 115m) — skipped
+2026-12-03T07:18:00Z safqa-hunt: last run 559m ago (< 1380m) — skipped
+2026-12-03T07:18:01Z safqa-hot-lane: run 47022963012 already in_progress — skipped
+2026-12-03T07:47:57Z safqa-mega-hunt: last run 60m ago — due
+2026-12-03T07:48:01Z safqa-mega-hunt: dispatched safqa-mega-hunt.yml via workflow_dispatch
+2026-12-03T07:48:03Z safqa-feed-hunt: last run 45m ago (< 115m) — skipped
+2026-12-03T07:48:05Z safqa-hunt: last run 589m ago (< 1380m) — skipped
+2026-12-03T07:48:07Z safqa-hot-lane: run 47022963012 already in_progress — skipped
+2026-12-03T08:17:55Z D1 probe [main] HTTP 400 — read quota dead or API error
+2026-12-03T08:18:00Z D1 probe [shard] HTTP 400 — read quota dead or API error
+2026-12-03T08:18:00Z pass skipped: D1 read quota exhausted on main+shard (renews 00:00 UTC)

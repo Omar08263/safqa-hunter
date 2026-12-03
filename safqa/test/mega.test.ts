@@ -95,19 +95,22 @@ describe('parallelSeeds', () => {
 import { noteParsedPage, resetEmptyStreaks, EMPTY_BLOCK_AFTER, megaStats, resetMegaStats } from '../src/adapters/mega.ts';
 
 describe('empty-page soft-block detection (2026-12-03: 152 pages, 0 items, silent ok)', () => {
-  it('three consecutive empty first pages on one proxy trip the block; a good page resets', () => {
+  it('five consecutive empty first pages on one proxy trip the block; a good page resets; big pages never count (A-20)', () => {
     resetEmptyStreaks(); resetMegaStats();
     const k = 'www.amazon.eg via socks5://127.0.0.1:40000';
-    expect(noteParsedPage(k, 'amazon-eg', 1, 0, '<html>stub</html>')).toBe(false);
-    expect(noteParsedPage(k, 'amazon-eg', 1, 0, '<html>stub</html>')).toBe(false);
-    expect(noteParsedPage(k, 'amazon-eg', 1, 0, '<html>stub</html>')).toBe(true); // EMPTY_BLOCK_AFTER = 3
-    expect(EMPTY_BLOCK_AFTER).toBe(3);
+    for (let i = 0; i < 4; i++) expect(noteParsedPage(k, 'amazon-eg', 1, 0, '<html>stub</html>')).toBe(false);
+    expect(noteParsedPage(k, 'amazon-eg', 1, 0, '<html>stub</html>')).toBe(true); // EMPTY_BLOCK_AFTER = 5
+    expect(EMPTY_BLOCK_AFTER).toBe(5);
     resetEmptyStreaks();
     expect(noteParsedPage(k, 'amazon-eg', 1, 0, 'x')).toBe(false);
     expect(noteParsedPage(k, 'amazon-eg', 1, 48, 'x')).toBe(false); // good page resets streak
     expect(noteParsedPage(k, 'amazon-eg', 1, 0, 'x')).toBe(false);
     expect(noteParsedPage(k, 'amazon-eg', 3, 0, 'x')).toBe(false); // deep-page empty = dry tail, never a block
-    expect(megaStats()[k]!.emptyPages).toBe(6); // 3 tripped + 1 + 1 + 1 deep-page empty
+    expect(megaStats()[k]!.emptyPages).toBe(8); // 5 tripped + 1 + 1 + 1 deep-page empty
+    // A large real category page with 0 parsed cards must never advance the kill streak.
+    resetEmptyStreaks();
+    const big = 'x'.repeat(60_000);
+    for (let i = 0; i < 6; i++) expect(noteParsedPage(k, 'amazon-eg', 1, 0, big)).toBe(false);
   });
   it('amazon price falls back to .a-offscreen when whole/fraction are absent', () => {
     const card = `<div data-component-type="s-search-result" data-asin="B0TEST9999">
