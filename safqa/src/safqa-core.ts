@@ -167,7 +167,10 @@ export function matchKey(o: { title: string; brand?: string | null; gtin?: strin
   // distinguishing words, "PlayStation 5 Console" and "PlayStation 5 DualSense Controller"
   // (and "PlayStation Portal" vs "Returnal PS5") merged into one product — wrong photo,
   // wrong price, wrong offers (Omar's video, 2026-12-02). Add up to two content words.
-  else if (digitToks === 1) toks = [...toks, ...all.filter((w) => !toks.includes(w)).slice(0, 2)].slice(0, 7);
+  // Audit 2026-12-03 (A-13): pick the two LONGEST content words (order-independent) —
+  // appearance order made "Bundle PlayStation 5 Console" and "PlayStation 5 Console
+  // Bundle" produce different keys for the same product.
+  else if (digitToks === 1) toks = [...toks, ...all.filter((w) => !toks.includes(w)).sort((a, b) => b.length - a.length || a.localeCompare(b)).slice(0, 2)].slice(0, 7);
   // Arabic-only titles leave almost no Latin tokens ("…30 قرص" -> just "30"), so unrelated
   // products collided on the bare number (six different Chefaa medicines merged, 2026-12-02).
   // When Latin evidence is thin, the Arabic words themselves distinguish the product.
