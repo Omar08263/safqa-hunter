@@ -18,9 +18,10 @@ describe('buildTursoRequests — dual-write parity with Worker matching', () => 
     expect(reqs[0]!.stmt.args[0]).toEqual({ type: 'text', value: expectedId });
     expect(reqs[1]!.stmt.args[0]).toEqual({ type: 'text', value: expectedId });
   });
-  it('products insert is conflict-safe (DO NOTHING), offers insert is DO NOTHING', async () => {
+  it('products insert refreshes metadata on conflict (guarded), offers insert is DO NOTHING', async () => {
     const reqs = await buildTursoRequests([item], 'noon', '2026-12-02T00:00:00.000Z');
-    expect(reqs[0]!.stmt.sql).toContain('ON CONFLICT(id) DO NOTHING');
+    expect(reqs[0]!.stmt.sql).toContain('ON CONFLICT(id) DO UPDATE SET');
+    expect(reqs[0]!.stmt.sql).toContain('WHERE products.title IS NOT excluded.title');
     expect(reqs[1]!.stmt.sql).toContain('ON CONFLICT(product_id,url) DO NOTHING');
   });
   it('offers delta-skip: guarded price + stock UPDATEs (unchanged re-crawl writes 0)', async () => {

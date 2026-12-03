@@ -4,7 +4,7 @@
 // Best-effort only: a Turso failure never fails a hunt; D1 remains the read source until cutover.
 import { TURSO_DB_TOKEN, TURSO_DB_URL } from './config.ts';
 import type { Item } from './extract/jsonld.ts';
-import { categorize, condition, guessBrand, matchKey, productId } from './safqa-core.ts';
+import { canonicalUrl, categorize, condition, guessBrand, matchKey, productId } from './safqa-core.ts';
 
 export interface TursoReq { type: 'execute'; stmt: { sql: string; args: { type: string; value?: unknown }[] } }
 const arg = (v: unknown): { type: string; value?: unknown } =>
@@ -36,18 +36,21 @@ export async function buildTursoRequests(items: Item[], store: string, now: stri
     // any price move passes its guard, any stock flip passes its guard.
     const listPrice = it.listPrice && it.listPrice > it.price ? it.listPrice : null;
     const inStock = it.inStock === false ? 0 : 1;
+    // Audit 2026-12-03 (C-3): store the canonical URL (as the Worker does) — raw URLs
+    // with tracking params made the same real offer appear twice after the Turso union.
+    const curl = canonicalUrl(it.url);
     reqs.push({
       type: 'execute',
       stmt: {
         sql: 'INSERT INTO offers (product_id,store,url,price,list_price,in_stock,updated_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(product_id,url) DO NOTHING',
-        args: [id, store, it.url, it.price, listPrice, inStock, now].map(arg),
+        args: [id, store, curl, it.price, listPrice, inStock, now].map(arg),
       },
     });
     reqs.push({
       type: 'execute',
       stmt: {
         sql: 'UPDATE offers SET price=?, list_price=?, updated_at=? WHERE product_id=? AND url=? AND (price IS NOT ? OR list_price IS NOT ?)',
-        args: [it.price, listPrice, now, id, it.url, it.price, listPrice].map(arg),
+        args: [it.price, listPrice, now, id, curl, it.price, listPrice].map(arg),
       },
     });
     reqs.push({

@@ -87,7 +87,17 @@ export class Sink {
         // accept time vanish silently until the 7-day unchanged window. `paused` (source
         // disabled by the brain) is NOT budget exhaustion: separate flag, same reporting.
         if (j.paused) { this.stats.pausedStop = true; this.stats.dropped = (this.stats.dropped ?? 0) + items.length; this.onDropped?.(items); this.dropDeferred(); return; }
-        if (j.budget || !j.ok) { this.stats.budgetStop = true; this.stats.dropped = (this.stats.dropped ?? 0) + items.length; this.onDropped?.(items); this.dropDeferred(); return; }
+        if (j.budget || !j.ok) {
+          this.stats.budgetStop = true;
+          // Audit 2026-12-03 (C-6ج): a mid-batch budget stop returns a delivered prefix
+          // in results — report it via onResults and drop only the tail. Reporting the
+          // whole batch dropped made the hunter forget fingerprints of items actually
+          // written to D1 (re-sent next cycle, burning write budget).
+          const pre = j.results ?? [];
+          if (pre.length) { for (const x of pre) { this.stats.sent++; if (x.status === 'created') this.stats.created++; else if (x.status === 'merged') this.stats.merged++; } this.onResults?.(items.slice(0, pre.length), pre.map((x) => x.status)); }
+          const tail = items.slice(pre.length);
+          this.stats.dropped = (this.stats.dropped ?? 0) + tail.length; this.onDropped?.(tail); this.dropDeferred(); return;
+        }
         const results = j.results ?? [];
         for (const x of results) { this.stats.sent++; if (tier === 'hi') this.stats.sentHi = (this.stats.sentHi ?? 0) + 1; else this.stats.sentLo = (this.stats.sentLo ?? 0) + 1; if (x.status === 'created') this.stats.created++; else if (x.status === 'merged') this.stats.merged++; else if (x.status === 'unknown_store') this.stats.unknown++; else this.stats.rejected++; }
         // Audit B-03: a truncated batch (Worker room < items) returns fewer results than items.

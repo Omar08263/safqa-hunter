@@ -52,3 +52,20 @@ describe('audit: sink failure reporting (B-02/B-03/B-04)', () => {
     expect(dropped.length).toBe(1);
   }, 30000);
 });
+
+describe('audit C-6ج: budget stop with delivered prefix', () => {
+  it('prefix reported via onResults, only tail dropped', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ ok: false, budget: true, used: 40000, results: [{ status: 'created' }] }) })));
+    const s = new Sink('noon', false, 3);
+    const got: string[] = []; const dropped: string[] = [];
+    s.onResults = (its) => its.forEach((i) => got.push(i.url));
+    s.onDropped = (its) => its.forEach((i) => dropped.push(i.url));
+    await s.add({ url: 'https://x/1', title: 'A', price: 100 } as never);
+    await s.add({ url: 'https://x/2', title: 'B', price: 200 } as never);
+    await s.add({ url: 'https://x/3', title: 'C', price: 300 } as never);
+    await s.flush();
+    expect(got).toEqual(['https://x/1']);
+    expect(dropped.sort()).toEqual(['https://x/2', 'https://x/3']);
+    expect(s.stats.budgetStop).toBe(true);
+  });
+});
