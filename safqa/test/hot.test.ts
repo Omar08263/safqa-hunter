@@ -23,15 +23,18 @@ const reset = () => {
 vi.mock('../src/sink.ts', () => ({
   getPlan: async (store: string) => state.plans[store] ?? [],
   Sink: class {
+    onResults?: (items: { url: string; price?: number }[], sts: string[]) => void;
+    private buf: { url: string; price?: number }[] = [];
     constructor(private store: string, private dry: boolean) { void this.dry; }
-    async add(it: { url: string }) {
+    async add(it: { url: string; price?: number }) {
       state.sinkInFlight++; state.sinkMaxInFlight = Math.max(state.sinkMaxInFlight, state.sinkInFlight);
       await sleep(5);
       state.sinkAdds.push({ store: this.store, url: it.url });
+      this.buf.push(it);
       state.sinkInFlight--;
       return true;
     }
-    async flush() { state.flushed.push(this.store); }
+    async flush() { state.flushed.push(this.store); const items = this.buf.splice(0); this.onResults?.(items, items.map(() => 'created')); }
   },
 }));
 vi.mock('../src/http.ts', async (orig) => {

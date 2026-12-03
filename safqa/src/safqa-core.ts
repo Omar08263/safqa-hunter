@@ -161,7 +161,20 @@ export function matchKey(o: { title: string; brand?: string | null; gtin?: strin
   // Model-ish tokens (contain a digit, or are product-line words) identify the product across stores;
   // marketing words ("frameless", "fhd") differ per store and are ignored when model tokens exist.
   let toks = all.filter((w) => /\d/.test(w) || MODEL_WORDS.has(w)).slice(0, 7);
-  if (toks.filter((w) => /\d/.test(w)).length === 0) toks = all.slice(0, 6);
+  const digitToks = toks.filter((w) => /\d/.test(w)).length;
+  if (digitToks === 0) toks = all.slice(0, 6);
+  // A single digit token ("5", "ps5") does not identify a product on its own: without the
+  // distinguishing words, "PlayStation 5 Console" and "PlayStation 5 DualSense Controller"
+  // (and "PlayStation Portal" vs "Returnal PS5") merged into one product — wrong photo,
+  // wrong price, wrong offers (Omar's video, 2026-12-02). Add up to two content words.
+  else if (digitToks === 1) toks = [...toks, ...all.filter((w) => !toks.includes(w)).slice(0, 2)].slice(0, 7);
+  // Arabic-only titles leave almost no Latin tokens ("…30 قرص" -> just "30"), so unrelated
+  // products collided on the bare number (six different Chefaa medicines merged, 2026-12-02).
+  // When Latin evidence is thin, the Arabic words themselves distinguish the product.
+  if (s.tokens.length < 3) {
+    const arToks = normAr(o.title).split(' ').filter((w) => /[\u0600-\u06FF]/.test(w) && w.length > 1);
+    if (arToks.length) toks = [...toks, ...arToks.slice(0, 3)];
+  }
   const cond = condition(o.title);
   return `t:${brand}:${toks.sort().join('-')}:${s.storageGb ?? ''}:${s.ramGb ?? ''}${cond === 'new' ? '' : `:${cond}`}`;
 }

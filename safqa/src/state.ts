@@ -1,6 +1,6 @@
 // Run-to-run memory (persisted by actions/cache in CI): which URLs we have seen, when we last fetched them,
 // a hash of what we last sent (unchanged pages are not re-sent), sitemap ETags, and per-store refusals.
-import { createWriteStream, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 /** Max sitemap entries cached per sitemap URL. A 2.8M-entry sitemap (samsung, 2026-11-27) blew
@@ -39,7 +39,11 @@ export function loadState(): State {
  *  Oversized sitemap caches are truncated to SITEMAP_CACHE_MAX entries on the way out. */
 export async function saveState(s: State): Promise<void> {
   mkdirSync(dirname(FILE), { recursive: true });
-  const ws = createWriteStream(FILE);
+  // Audit 2026-12-03 (B-15): write to a temp file and rename atomically — a kill mid-save
+  // (CI timeout/cancel) previously left truncated JSON, and loadState's silent fallback to
+  // empty state forgot every fingerprint (full-catalog re-send burning the write budget).
+  const tmp = `${FILE}.tmp`;
+  const ws = createWriteStream(tmp);
   const done = new Promise<void>((resolve, reject) => { ws.on('finish', resolve); ws.on('error', reject); });
   const write = (chunk: string) => { ws.write(chunk); };
   write('{"urls":');
@@ -63,5 +67,6 @@ export async function saveState(s: State): Promise<void> {
   write('}}');
   ws.end();
   await done;
+  renameSync(tmp, FILE);
 }
 export const stateExists = () => existsSync(FILE);

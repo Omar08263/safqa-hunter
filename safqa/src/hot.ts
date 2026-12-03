@@ -71,6 +71,13 @@ export async function hotLane(o: { minutes?: number; perStore?: number; dry?: bo
       const sc: HotStoreStats = { checked: 0, changed: 0, sent: 0, missed: 0, refused: 0, reasons: {}, ms: 0 };
       const miss = (reason: string) => { sc.missed++; missed++; sc.reasons[reason] = (sc.reasons[reason] ?? 0) + 1; };
       const sink = new Sink(store, !!o.dry);
+      // Audit 2026-12-03 (B-02): add() only buffers now — the plan price must be marked
+      // ONLY for items the Worker actually accepted, else a failed drop is suppressed
+      // in-process as "unchanged" and the deal is lost. Track deliveries via onResults
+      // and apply price marks after flush.
+      const delivered = new Map<string, number>();
+      sink.onResults = (items, sts) => items.forEach((it, i) => { if (sts[i] === 'created' || sts[i] === 'merged') delivered.set(it.url, it.price ?? 0); });
+      const pendingMarks: { p: { url: string; price?: number | null }; price: number }[] = [];
       // Serialize sink adds per store: workers fetch concurrently, but batching/flush
       // keeps the exact sequential semantics (no overlapping flush POSTs, budgetStop
       // observed by every later add).
@@ -100,11 +107,12 @@ export async function hotLane(o: { minutes?: number; perStore?: number; dry?: bo
           const known = (p as { price?: number | null }).price ?? null;
           if (known != null && item.price === known) return; // unchanged: zero writes
           changed++; sc.changed++;
-          if (await send(item)) { sent++; sc.sent++; (p as { price?: number | null }).price = item.price; }
+          if (await send(item)) pendingMarks.push({ p: p as { url: string; price?: number | null }, price: item.price });
         } catch { miss('error'); }
       });
       await sinkChain;
       await sink.flush();
+      for (const m of pendingMarks) if (delivered.get(m.p.url) === m.price) { m.p.price = m.price; sent++; sc.sent++; }
       sc.ms = Date.now() - st0;
       cycleStores[store] = sc;
       const acc = totals.perStore[store] ?? (totals.perStore[store] = { checked: 0, changed: 0, sent: 0, missed: 0, refused: 0, reasons: {}, ms: 0 });

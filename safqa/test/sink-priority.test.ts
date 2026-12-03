@@ -42,7 +42,9 @@ describe('Sink write priority (offers > new > coverage)', () => {
     await sink.flush();
     expect(sink.stats.budgetStop).toBe(true);
     await sink.flushDeferred();
-    expect(dropped).toEqual(['https://x.eg/p1']);
-    expect(sink.stats.dropped).toBe(1);
+    // Audit 2026-12-03 (B-02): the budget-stopped in-flight batch (p2,p3) is now reported
+    // via onDropped too — previously only the deferred p1 was, and p2/p3 vanished silently.
+    expect(dropped.sort()).toEqual(['https://x.eg/p1', 'https://x.eg/p2', 'https://x.eg/p3']);
+    expect(sink.stats.dropped).toBe(3);
   });
 });

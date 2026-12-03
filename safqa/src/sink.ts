@@ -20,7 +20,7 @@ export function sinkTarget(store: string, cfg: { api: string; token: string; sha
 }
 import type { Item } from './extract/jsonld.ts';
 
-export interface SinkStats { sent: number; created: number; merged: number; rejected: number; unknown: number; budgetStop: boolean; unknownStop: boolean; lastUsed?: number; tursoSent?: number; tursoErrors?: number; deferred?: number; dropped?: number; sentHi?: number; sentLo?: number }
+export interface SinkStats { sent: number; created: number; merged: number; rejected: number; unknown: number; budgetStop: boolean; unknownStop: boolean; pausedStop?: boolean; failedBatches?: number; lastUsed?: number; tursoSent?: number; tursoErrors?: number; deferred?: number; dropped?: number; sentHi?: number; sentLo?: number }
 /** The Worker answers `unknown_store` for a store id it has no entry for. After this many such answers with nothing accepted, the store run stops: crawling on only burns requests (and, before this guard, silently marked every URL as sent). */
 export const UNKNOWN_STOP_AFTER = 12;
 /** Max batch POSTs in flight at once. The Worker caps each batch at 6 items; pipelining
@@ -38,7 +38,7 @@ export class Sink {
   private deferredBuf: Item[] = [];
   private inflight = new Set<Promise<void>>();
   private tursoPending: Promise<void>[] = [];
-  stats: SinkStats = { sent: 0, created: 0, merged: 0, rejected: 0, unknown: 0, budgetStop: false, unknownStop: false, deferred: 0, dropped: 0, sentHi: 0, sentLo: 0 };
+  stats: SinkStats = { sent: 0, created: 0, merged: 0, rejected: 0, unknown: 0, budgetStop: false, unknownStop: false, pausedStop: false, failedBatches: 0, deferred: 0, dropped: 0, sentHi: 0, sentLo: 0 };
   /** Per-item verdicts of a flushed batch (aligned by index), so the caller can un-mark items the Worker did not take. */
   onResults?: (items: Item[], statuses: string[]) => void;
   /** Deferred items that will never be sent because the budget stopped: caller forgets them. */
@@ -46,7 +46,7 @@ export class Sink {
   constructor(private store: string, private dry: boolean, private batch = BATCH_SIZE) { if (dry) mkdirSync('out', { recursive: true }); }
 
   async add(it: Item, priority: SinkPriority = 1) {
-    if (this.stats.budgetStop || this.stats.unknownStop) return false;
+    if (this.stats.budgetStop || this.stats.unknownStop || this.stats.pausedStop) return false;
     if (priority === 2) {
       this.deferredBuf.push(it); this.stats.deferred = (this.stats.deferred ?? 0) + 1;
       if (this.deferredBuf.length >= DEFERRED_CAP) void this.pumpDeferred();
@@ -54,12 +54,12 @@ export class Sink {
     }
     this.buf.push(it);
     if (this.buf.length >= this.batch) void this.pump();
-    return !this.stats.budgetStop && !this.stats.unknownStop;
+    return !this.stats.budgetStop && !this.stats.unknownStop && !this.stats.pausedStop;
   }
 
   /** Start POSTs for full high-priority batches, up to SINK_CONCURRENCY in flight. */
   private async pump(): Promise<void> {
-    while (this.buf.length >= this.batch && this.inflight.size < SINK_CONCURRENCY && !this.stats.budgetStop && !this.stats.unknownStop) {
+    while (this.buf.length >= this.batch && this.inflight.size < SINK_CONCURRENCY && !this.stats.budgetStop && !this.stats.unknownStop && !this.stats.pausedStop) {
       const items = this.buf.splice(0, this.batch);
       const p = this.postBatch(items, 'hi').finally(() => { this.inflight.delete(p); void this.pump(); });
       this.inflight.add(p);
@@ -67,7 +67,7 @@ export class Sink {
   }
 
   private async pumpDeferred(): Promise<void> {
-    while (this.deferredBuf.length >= this.batch && this.inflight.size < SINK_CONCURRENCY && !this.stats.budgetStop && !this.stats.unknownStop) {
+    while (this.deferredBuf.length >= this.batch && this.inflight.size < SINK_CONCURRENCY && !this.stats.budgetStop && !this.stats.unknownStop && !this.stats.pausedStop) {
       const items = this.deferredBuf.splice(0, this.batch);
       const p = this.postBatch(items, 'lo').finally(() => { this.inflight.delete(p); void this.pumpDeferred(); });
       this.inflight.add(p);
@@ -75,17 +75,25 @@ export class Sink {
   }
 
   private async postBatch(items: Item[], tier: 'hi' | 'lo'): Promise<void> {
-    if (this.dry) { for (const it of items) appendFileSync(`out/${this.store}.jsonl`, JSON.stringify(it) + '\n'); this.stats.sent += items.length; if (tier === 'hi') this.stats.sentHi = (this.stats.sentHi ?? 0) + items.length; else this.stats.sentLo = (this.stats.sentLo ?? 0) + items.length; return; }
+    if (this.dry) { for (const it of items) appendFileSync(`out/${this.store}.jsonl`, JSON.stringify(it) + '\n'); this.stats.sent += items.length; if (tier === 'hi') this.stats.sentHi = (this.stats.sentHi ?? 0) + items.length; else this.stats.sentLo = (this.stats.sentLo ?? 0) + items.length; this.onResults?.(items, items.map(() => 'created')); return; }
     const target = sinkTarget(this.store);
     for (let attempt = 0; attempt < 3; attempt++) {
       const r = await fetch(`${target.api}/api/v5/hunter/batch`, { method: 'POST', headers: { authorization: `Bearer ${target.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ store: this.store, items }) }).catch(() => null);
       if (r?.ok) {
-        const j = await r.json() as { ok: boolean; budget?: boolean; used?: number; results?: { status: string }[] };
+        const j = await r.json() as { ok: boolean; budget?: boolean; paused?: boolean; used?: number; results?: { status: string }[] };
         this.stats.lastUsed = j.used;
-        if (j.budget || !j.ok) { this.stats.budgetStop = true; this.dropDeferred(); return; }
+        // Audit 2026-12-03 (B-02/B-04): every non-delivery ending must report its items via
+        // onDropped so callers forget their fingerprints — otherwise items marked "sent" at
+        // accept time vanish silently until the 7-day unchanged window. `paused` (source
+        // disabled by the brain) is NOT budget exhaustion: separate flag, same reporting.
+        if (j.paused) { this.stats.pausedStop = true; this.stats.dropped = (this.stats.dropped ?? 0) + items.length; this.onDropped?.(items); this.dropDeferred(); return; }
+        if (j.budget || !j.ok) { this.stats.budgetStop = true; this.stats.dropped = (this.stats.dropped ?? 0) + items.length; this.onDropped?.(items); this.dropDeferred(); return; }
         const results = j.results ?? [];
         for (const x of results) { this.stats.sent++; if (tier === 'hi') this.stats.sentHi = (this.stats.sentHi ?? 0) + 1; else this.stats.sentLo = (this.stats.sentLo ?? 0) + 1; if (x.status === 'created') this.stats.created++; else if (x.status === 'merged') this.stats.merged++; else if (x.status === 'unknown_store') this.stats.unknown++; else this.stats.rejected++; }
-        if (results.length === items.length) this.onResults?.(items, results.map((x) => x.status));
+        // Audit B-03: a truncated batch (Worker room < items) returns fewer results than items.
+        // Report the aligned prefix via onResults and the truncated tail via onDropped.
+        if (results.length) this.onResults?.(items.slice(0, results.length), results.map((x) => x.status));
+        if (results.length < items.length) { const tail = items.slice(results.length); this.stats.dropped = (this.stats.dropped ?? 0) + tail.length; this.onDropped?.(tail); }
         // Turso dual-write (shadow): mirror exactly what D1 accepted; failure never fails the hunt.
         // Fire-and-forget so the accept loop is not serialized behind Turso latency; flush() awaits.
         const accepted = items.filter((_, i) => results[i]?.status === 'created' || results[i]?.status === 'merged');
@@ -100,6 +108,10 @@ export class Sink {
       }
       await new Promise((res) => setTimeout(res, 5000 * (attempt + 1)));
     }
+    // Audit B-02: all attempts failed — report, never vanish silently.
+    this.stats.failedBatches = (this.stats.failedBatches ?? 0) + 1;
+    this.stats.dropped = (this.stats.dropped ?? 0) + items.length;
+    this.onDropped?.(items);
   }
 
   private dropDeferred(): void {
@@ -111,7 +123,7 @@ export class Sink {
 
   /** Send every buffered high-priority item and wait for all in-flight POSTs + Turso mirrors. */
   async flush() {
-    if (this.buf.length && !this.stats.budgetStop && !this.stats.unknownStop) {
+    if (this.buf.length && !this.stats.budgetStop && !this.stats.unknownStop && !this.stats.pausedStop) {
       const items = this.buf.splice(0);
       const p = this.postBatch(items, 'hi').finally(() => { this.inflight.delete(p); });
       this.inflight.add(p);
@@ -123,8 +135,8 @@ export class Sink {
   /** Send deferred (priority-2) items — call ONLY after flush() so offers/new always win
    *  the budget first. No-op when the budget already stopped (items dropped + reported). */
   async flushDeferred() {
-    if (this.stats.budgetStop || this.stats.unknownStop) { this.dropDeferred(); return; }
-    while (this.deferredBuf.length && !this.stats.budgetStop && !this.stats.unknownStop) {
+    if (this.stats.budgetStop || this.stats.unknownStop || this.stats.pausedStop) { this.dropDeferred(); return; }
+    while (this.deferredBuf.length && !this.stats.budgetStop && !this.stats.unknownStop && !this.stats.pausedStop) {
       const items = this.deferredBuf.splice(0, this.batch);
       const p = this.postBatch(items, 'lo').finally(() => { this.inflight.delete(p); });
       this.inflight.add(p);
@@ -132,7 +144,7 @@ export class Sink {
     }
     await Promise.all([...this.inflight]);
     await Promise.all(this.tursoPending); this.tursoPending = [];
-    if (this.stats.budgetStop || this.stats.unknownStop) this.dropDeferred();
+    if (this.stats.budgetStop || this.stats.unknownStop || this.stats.pausedStop) this.dropDeferred();
   }
 }
 export async function getBudget(api: string = API): Promise<{ used: number; bgCap: number; exhausted?: boolean; state: string } | null> {
