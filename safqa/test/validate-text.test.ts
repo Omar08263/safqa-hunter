@@ -52,6 +52,11 @@ describe('Arabic digits + price parsing', () => {
     expect(parsePrice('108.25 × 12 شهريًا')).toBeNull();
     expect(parsePrice('EGP 100 – EGP 200')).toBe(100);
     expect(parsePrice('EGP 1,299.00')).toBe(1299);
+    // Decimal-comma locales (WooCommerce EGP "300,00"): comma + exactly 2 digits = decimal.
+    expect(parsePrice('300,00 EGP')).toBe(300);
+    expect(parsePrice('89,89')).toBe(89.89);
+    expect(parsePrice('1.250,00')).toBe(1250);
+    expect(parsePrice('18,999')).toBe(18999); // 3 digits after comma stays thousands
   });
 });
 

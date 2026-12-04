@@ -24,7 +24,14 @@ export function parsePrice(v: unknown): number | null {
   if (/\d\s*[x×]\s*\d|per\s*month|monthly|شهري|قسط|تقسيط/i.test(raw)) return null;
   const range = raw.match(/([\d][\d,٬]*(?:[.٫]\d+)?)\s*[–—-]\s*(?:EGP|ج\.?م\.?)?\s*[\d]/i);
   const src = range ? range[1]! : raw;
-  const cleaned = src.replace(/٬/g, ',').replace(/٫/g, '.').replace(/[^\d.,]/g, '').replace(/,/g, '');
+  // Decimal-comma locales (WooCommerce EGP renders "300,00"): a comma followed by exactly
+  // two digits (and no dot decimal) is a decimal separator, not a thousands separator —
+  // stripping it turned 300.00 EGP into 30,000. Thousands groups are always 3 digits, so
+  // "18,999" / "1,250.50" keep the old path. Also handles "1.250,00" (dot thousands).
+  const token = (src.match(/[\d][\d.,]*/)?.[0] ?? '').replace(/[.,]+$/, '');
+  const cleaned = /^\d+,\d{2}$/.test(token) ? token.replace(',', '.')
+    : /^\d{1,3}(\.\d{3})+,\d{2}$/.test(token) ? token.replace(/\./g, '').replace(',', '.')
+    : src.replace(/٬/g, ',').replace(/٫/g, '.').replace(/[^\d.,]/g, '').replace(/,/g, '');
   const n = Number(cleaned);
   return Number.isFinite(n) && n > 0 ? n : null;
 }

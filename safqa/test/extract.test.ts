@@ -70,6 +70,41 @@ describe('quick-win store shapes (2026-12-01 probes)', () => {
 });
 
 import { markdownProposal } from '../src/extract/readability.ts';
+describe('DOM price layer (2026-12-04 hot-lane noprice fix)', () => {
+  it('reads Amazon buybox apex price + basis list price (zero JSON-LD shape)', () => {
+    const html = `<span id="productTitle" class="a-size-large">Cotton Swabs Holder</span>
+      <div class="a-section apex-core-price-identifier"><span class="a-price apex-pricetopay-value"><span class="a-offscreen">EGP89.89</span><span aria-hidden="true">EGP89.89</span></span></div>
+      <span class="a-price basisPrice"><span class="a-offscreen">EGP269.99</span></span>
+      <div id="availability"><span>In Stock</span></div>`;
+    const { item, layer } = extract(html, 'https://www.amazon.eg/dp/B0G3CFKG3Y');
+    expect(item).toMatchObject({ title: 'Cotton Swabs Holder', price: 89.89, listPrice: 269.99, inStock: true });
+    expect(layer).toBe('dom');
+  });
+  it('falls back to the twister buybox JSON priceAmount', () => {
+    const html = `<span id="productTitle">Widget</span><div class="a-section aok-hidden twister-plus-buying-options-price-data">{"desktop_buybox_group_1":[{"displayPrice":"EGP 450.00","priceAmount":450}]}</div>`;
+    expect(extract(html, 'https://www.amazon.eg/dp/X').item?.price).toBe(450);
+  });
+  it('reads WooCommerce summary price with decimal comma (almicrophone shape)', () => {
+    const html = `<meta property="og:title" content="قضية السنوات السبع - Almicrophone">
+      <div class="summary entry-summary"><p class="price"><span class="woocommerce-Price-amount amount"><bdi>300,00&nbsp;<span class="woocommerce-Price-currencySymbol">EGP</span></bdi></span></p>
+      <p class="stock out-of-stock">غير متوفر في المخزون</p></div>
+      <span class="woocommerce-Price-amount amount"><bdi>0,00&nbsp;EGP</bdi></span>`;
+    const { item, layer } = extract(html, 'https://almicrophone.net/product/x/');
+    expect(item).toMatchObject({ price: 300, currency: 'EGP', inStock: false });
+    expect(item?.title).toContain('قضية السنوات السبع');
+    expect(layer).toBe('dom');
+  });
+  it('WooCommerce sale: ins is the price, del is the list price', () => {
+    const html = `<div class="summary"><p class="price"><del><span class="woocommerce-Price-amount amount"><bdi>500,00&nbsp;EGP</bdi></span></del> <ins><span class="woocommerce-Price-amount amount"><bdi>399,50&nbsp;EGP</bdi></span></ins></p></div><h1 class="product_title">Book</h1>`;
+    expect(extract(html, 'https://almicrophone.net/product/y/').item).toMatchObject({ price: 399.5, listPrice: 500, inStock: true });
+  });
+  it('structured data still wins over the DOM layer', () => {
+    const html = `<script type="application/ld+json">{"@type":"Product","name":"X","offers":{"@type":"Offer","price":111,"priceCurrency":"EGP"}}</script>
+      <div class="summary"><p class="price"><span class="woocommerce-Price-amount amount"><bdi>222,00&nbsp;EGP</bdi></span></p></div>`;
+    const { item, layer } = extract(html, 'https://store.example/p');
+    expect(item?.price).toBe(111); expect(layer).toBe('jsonld');
+  });
+});
 describe('mdream markdown layer (cheapest price-line miner)', () => {
   const page = '<html><head><title>x</title></head><body><nav>Menu</nav><main><h1>Kenwood Kettle 1.7L</h1><div class="p"><span>EGP 1,250</span> <del>EGP 1,500</del></div><script>var junk=1</script><p>Free delivery</p></main></body></html>';
   it('turns a page into compact markdown, proposes price lines and a title, and never throws', () => {
