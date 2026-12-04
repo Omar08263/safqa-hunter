@@ -188,7 +188,10 @@ export async function megaFetch(url: string, o: { accept?: string; timeoutMs?: n
       attempt--; // the 403 retry does not consume the network-attempt budget
       continue;
     }
-    if (r.status === 200) st.delayMs = Math.max(st.floorMs, Math.floor(st.delayMs / 2)); // success: ease back toward the floor, never below it
+    // Audit B-19: after a successful 403-retry the host accepted us — drop the
+    // 30 s penalty back near the floor instead of halving it over ~5 requests
+    // (which throttled the whole store for a minute after one transient refusal).
+    if (r.status === 200) st.delayMs = retried403 ? Math.max(st.floorMs, st.floorMs * 2) : Math.max(st.floorMs, Math.floor(st.delayMs / 2)); // success: ease back toward the floor, never below it
     return { status: r.status, text: r.text, url: r.url };
   }
   throw Object.assign(new Error('megaFetch exhausted'), { status: 0 });

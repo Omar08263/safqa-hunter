@@ -61,7 +61,10 @@ export async function hotLane(o: { minutes?: number; perStore?: number; dry?: bo
       if (!cached || cycle - cached.cycle >= PLAN_TTL_CYCLES) {
         const fresh = await getPlan(store).catch(() => []);
         if (fresh.length) { cached = { cycle, urls: fresh }; planCache.set(store, cached); }
-        else if (!cached) cached = { cycle, urls: [] };
+        // Audit B-20: an empty fresh plan must still bump the cache cycle, or the
+        // plan endpoint is re-hit every cycle for the whole TTL window.
+        else if (cached) cached.cycle = cycle;
+        else cached = { cycle, urls: [] };
       }
       const plan = cached.urls;
       const offset = plan.length > perStore ? ((cycle - 1) * perStore) % plan.length : 0;
