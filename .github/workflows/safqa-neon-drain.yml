@@ -1,0 +1,37 @@
+# Bulk-drain the Neon overflow queue into the serving DB (Turso) via the Edge replay
+# endpoint. Each call replays a small batch (limit=10) so one Worker invocation stays
+# inside its subrequest budget; the loop repeats until the queue is empty or stalls.
+# Manual dispatch only — the Edge */10 cron trickle handles the steady state.
+name: safqa-neon-drain
+on:
+  workflow_dispatch:
+    inputs:
+      max_calls: { description: 'max replay calls', type: string, default: '150' }
+permissions: { contents: read }
+jobs:
+  drain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: drain overflow queue
+        env:
+          TOKEN: ${{ secrets.SAFQA_HUNTER_TOKEN }}
+          MAX: ${{ inputs.max_calls }}
+        run: |
+          set -u
+          API="https://safqa-api.safqaeg.workers.dev"
+          echo "== before =="
+          curl -s -H "authorization: Bearer $TOKEN" "$API/api/v5/hunter/overflow/status"; echo
+          i=0; last=""
+          while [ "$i" -lt "$MAX" ]; do
+            i=$((i+1))
+            R=$(curl -s -X POST -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"limit":10}' "$API/api/v5/hunter/overflow/replay")
+            echo "call $i: $R"
+            REM=$(echo "$R" | sed -n 's/.*"remaining":\([0-9]*\).*/\1/p')
+            if [ "$REM" = "0" ]; then echo "queue empty"; break; fi
+            if [ -n "$REM" ] && [ "$REM" = "$last" ]; then echo "stalled at $REM — stopping"; break; fi
+            last="$REM"
+            sleep 2
+          done
+          echo "== after =="
+          curl -s -H "authorization: Bearer $TOKEN" "$API/api/v5/hunter/overflow/status"; echo
