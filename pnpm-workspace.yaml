@@ -19,6 +19,10 @@ minimumReleaseAgeExclude:
 
 overrides:
   "@puppeteer/browsers": "^3.0.4"
+  cross-spawn: "7.1.2"
+  dompurify: "3.5.1"
+  tar: "8.1.0"
+  websocket-driver: "0.8.3"
   # The e2e tests run the `apify` SDK against the local 4.x workspace packages.
   # The default `latest`/`next` tags are the 3.x SDK, which is not runtime
   # compatible with `@crawlee/core@4` (e.g. `Configuration.INTEGER_VARS` was
