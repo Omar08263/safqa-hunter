@@ -170,7 +170,19 @@ export function matchKey(o: { title: string; brand?: string | null; gtin?: strin
   // Audit 2026-12-03 (A-13): pick the two LONGEST content words (order-independent) —
   // appearance order made "Bundle PlayStation 5 Console" and "PlayStation 5 Console
   // Bundle" produce different keys for the same product.
-  else if (digitToks === 1) toks = [...toks, ...all.filter((w) => !toks.includes(w)).sort((a, b) => b.length - a.length || a.localeCompare(b)).slice(0, 2)].slice(0, 7);
+  // Same bare-number weakness with an unknown brand: "3-in-1 Abdominal Muscle Builder" and
+  // "Double Sided Adhesive Tape 1 cm 3 Meters" both keyed to t:x:1-3:: (audit 2026-12-05).
+  // When every model token is a bare number and no brand distinguishes them, words must.
+  else if (digitToks === 1 || (brand === 'x' && toks.every((w) => /^\d+$/.test(w)))) {
+    // Longest-word picks alone chose generic words (bluetooth/portable) and merged different
+    // model lines sharing a bare number (JBL Go 4 == Boombox 4, audit 2026-12-05). The word
+    // right before the number is usually the model line ("Go 4", "Boombox 4") — always include
+    // it alongside the two longest words. Set-based, so word order still does not matter (A-13).
+    const di = all.findIndex((w) => /\d/.test(w));
+    const before = di > 0 ? all[di - 1] : undefined;
+    const extra = all.filter((w) => !toks.includes(w)).sort((a, b) => b.length - a.length || a.localeCompare(b)).slice(0, 2);
+    toks = [...new Set([...toks, ...(before && !toks.includes(before) ? [before] : []), ...extra])].slice(0, 7);
+  }
   // Arabic-only titles leave almost no Latin tokens ("…30 قرص" -> just "30"), so unrelated
   // products collided on the bare number (six different Chefaa medicines merged, 2026-12-02).
   // When Latin evidence is thin, the Arabic words themselves distinguish the product.
