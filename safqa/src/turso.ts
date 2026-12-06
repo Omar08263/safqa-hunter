@@ -44,6 +44,17 @@ export interface TursoWriteCtx {
   curHist?: Map<string, string | null>;
   curUpdatedAt?: Map<string, string>;
   prodBest?: Map<string, number>;
+  /**
+   * Summary-counter bumps (2026-12-06 read-economy fix): meta() serves headline
+   * counts from catalog_counters (~40 rows) instead of full-table COUNT(*) scans,
+   * but hunter writes bypassed the Edge bump() path, so the counters drifted until
+   * the 6-hourly reconcile and the homepage badge lagged. When BOTH sets below are
+   * provided (fetched by tursoUpsert), buildTursoRequests appends aggregated
+   * counter UPSERTs for genuinely new products / offers / (product,store) pairs.
+   * Absent ctx = legacy behaviour (no bumps; reconcile heals).
+   */
+  existingProducts?: Set<string>;
+  prodStores?: Map<string, Set<string>>;
 }
 
 export async function buildTursoRequests(items: Item[], store: string, now: string, owners: Map<string, string> = new Map(), ctx: TursoWriteCtx = {}): Promise<TursoReq[]> {
@@ -51,6 +62,12 @@ export async function buildTursoRequests(items: Item[], store: string, now: stri
   const seen = new Map<string, string>(owners); // canonical URL -> product id that owns it
   const prodBest = new Map<string, number>(ctx.prodBest ?? []); // running best per product (in-batch drops update it)
   const nowMin = Math.floor(Date.parse(now) / 60000);
+  // Counter-bump bookkeeping (2026-12-06): only when tursoUpsert fetched both
+  // existence sets — a partial view would bump wrongly, so all-or-nothing.
+  const bumpCtx = ctx.existingProducts && ctx.prodStores ? { existing: ctx.existingProducts, stores: ctx.prodStores } : null;
+  const deltas = new Map<string, number>();
+  const countedProducts = new Set<string>(); const countedPairs = new Set<string>(); const countedUrls = new Set<string>();
+  const bump = (k: string) => deltas.set(k, (deltas.get(k) ?? 0) + 1);
   for (const it of items) {
     if (!it.price || !it.title) continue;
     const brand = guessBrand(it.title, it.brand);
@@ -62,6 +79,17 @@ export async function buildTursoRequests(items: Item[], store: string, now: stri
     const owner = seen.get(curl);
     const id = owner ?? titleId;
     if (!owner) seen.set(curl, titleId);
+    if (bumpCtx) {
+      // Genuinely-new detection against the fetched DB state (in-batch dupes counted once).
+      if (id === titleId && !bumpCtx.existing.has(id) && !countedProducts.has(id)) {
+        countedProducts.add(id);
+        bump('products');
+        bump(`cat:${categorize(it.title, it.crumbs) || 'other'}`);
+      }
+      if (!owners.has(curl) && !countedUrls.has(curl)) { countedUrls.add(curl); bump('offers'); }
+      const pair = `${id}|${store}`;
+      if (!bumpCtx.stores.get(id)?.has(store) && !countedPairs.has(pair)) { countedPairs.add(pair); bump(`store:${store}`); }
+    }
     if (id === titleId) {
       const isAr = /[\u0600-\u06FF]/.test(it.title);
       reqs.push({
@@ -173,6 +201,19 @@ export async function buildTursoRequests(items: Item[], store: string, now: stri
       prodBest.set(id, it.price); // keep the running best truthful for later items in this batch
     }
   }
+  // Aggregated summary-counter bumps (same UPSERT the Edge bump() uses). Sorted by
+  // key for deterministic batches/tests. Best-effort by construction: these ride the
+  // same pipeline as the writes they count; any drift is healed by the 6-hourly
+  // reconcileCounters exact scan.
+  for (const [k, d] of [...deltas.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    reqs.push({
+      type: 'execute',
+      stmt: {
+        sql: 'INSERT INTO catalog_counters (key, n) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET n = n + excluded.n',
+        args: [k, d].map(arg),
+      },
+    });
+  }
   return reqs;
 }
 
@@ -250,6 +291,45 @@ async function fetchProdBest(ids: string[]): Promise<Map<string, number>> {
   return best;
 }
 
+/** Existence state for counter bumps (2026-12-06): which of the batch's product ids
+ * already exist, and which stores already carry each product (one SELECT per 90 ids,
+ * PK / idx_offers_product). `ok=false` on any fetch failure — caller then skips bumps
+ * entirely (all-or-nothing; reconcile heals). */
+async function fetchCounterState(ids: string[]): Promise<{ existingProducts: Set<string>; prodStores: Map<string, Set<string>>; ok: boolean }> {
+  const existingProducts = new Set<string>();
+  const prodStores = new Map<string, Set<string>>();
+  const uniq = [...new Set(ids)];
+  let ok = true;
+  for (let i = 0; i < uniq.length && ok; i += 90) {
+    const chunk = uniq.slice(i, i + 90);
+    try {
+      const r = await fetch(`${TURSO_DB_URL}/v2/pipeline`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${TURSO_DB_TOKEN}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          requests: [
+            { type: 'execute', stmt: { sql: `SELECT id FROM products WHERE id IN (${chunk.map(() => '?').join(',')})`, args: chunk.map(arg) } },
+            { type: 'execute', stmt: { sql: `SELECT DISTINCT product_id, store FROM offers WHERE product_id IN (${chunk.map(() => '?').join(',')})`, args: chunk.map(arg) } },
+            { type: 'close' },
+          ],
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!r.ok) { ok = false; break; }
+      const j = (await r.json()) as { results?: { type: string; response?: { result?: { rows?: { type: string; value?: unknown }[][] } } }[] };
+      if ((j.results ?? []).some((x) => x.type === 'error')) { ok = false; break; }
+      for (const row of j.results?.[0]?.response?.result?.rows ?? []) {
+        if (typeof row[0]?.value === 'string') existingProducts.add(row[0].value);
+      }
+      for (const row of j.results?.[1]?.response?.result?.rows ?? []) {
+        const pid = row[0]?.value; const st = row[1]?.value;
+        if (typeof pid === 'string' && typeof st === 'string') (prodStores.get(pid) ?? prodStores.set(pid, new Set()).get(pid)!).add(st);
+      }
+    } catch { ok = false; }
+  }
+  return { existingProducts, prodStores, ok };
+}
+
 export async function tursoUpsert(items: Item[], store: string): Promise<{ sent: number; error?: string }> {
   if (!TURSO_DB_URL || !TURSO_DB_TOKEN || !items.length) return { sent: 0 };
   try {
@@ -262,7 +342,13 @@ export async function tursoUpsert(items: Item[], store: string): Promise<{ sent:
       titleIds.push(await productId(matchKey({ title: it.title, brand: guessBrand(it.title, it.brand), gtin: it.gtin, mpn: it.mpn })));
     }
     const prodBest = await fetchProdBest([...state.owners.values(), ...titleIds]);
-    const reqs = await buildTursoRequests(items, store, new Date().toISOString(), state.owners, { curPrice: state.curPrice, curHist: state.curHist, curUpdatedAt: state.curUpdatedAt, prodBest });
+    // Counter-bump existence state (2026-12-06): only passed through when fully
+    // fetched — a partial view must never bump (reconcile heals the rest).
+    const counterState = await fetchCounterState([...state.owners.values(), ...titleIds]);
+    const reqs = await buildTursoRequests(items, store, new Date().toISOString(), state.owners, {
+      curPrice: state.curPrice, curHist: state.curHist, curUpdatedAt: state.curUpdatedAt, prodBest,
+      ...(counterState.ok ? { existingProducts: counterState.existingProducts, prodStores: counterState.prodStores } : {}),
+    });
     if (!reqs.length) return { sent: 0 };
     const r = await fetch(`${TURSO_DB_URL}/v2/pipeline`, {
       method: 'POST',

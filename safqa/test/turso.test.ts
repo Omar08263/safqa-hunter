@@ -189,3 +189,57 @@ describe('buildTursoRequests — source-side drop detection (2026-12-06)', () =>
     expect(drops[1]!.stmt.args[2]).toEqual({ type: 'integer', value: '44000' }); // old = running best after first drop
   });
 });
+
+// Summary-counter bumps (2026-12-06 read-economy fix): hunter writes must bump
+// catalog_counters for genuinely new products/offers/(product,store) pairs so
+// meta() can serve headline counts from ~40 counter rows instead of full scans.
+describe('buildTursoRequests — summary-counter bumps (2026-12-06)', () => {
+  const now = '2026-12-06T07:00:00.000Z';
+  const bumpsOf = (reqs: Awaited<ReturnType<typeof buildTursoRequests>>) =>
+    reqs.filter((r) => r.stmt.sql.includes('catalog_counters')).map((r) => [(r.stmt.args[0] as { value: string }).value, Number((r.stmt.args[1] as { value: string }).value)] as const);
+
+  it('new product + new offer + new store pair bump products/offers/store/cat', async () => {
+    const reqs = await buildTursoRequests([item], 'noon', now, new Map(), { existingProducts: new Set(), prodStores: new Map() });
+    const bumps = Object.fromEntries(bumpsOf(reqs));
+    expect(bumps['products']).toBe(1);
+    expect(bumps['offers']).toBe(1);
+    expect(bumps['store:noon']).toBe(1);
+    expect(Object.keys(bumps).filter((k) => k.startsWith('cat:'))).toHaveLength(1);
+  });
+
+  it('existing product/offer/store bump nothing', async () => {
+    const id = await productId(matchKey({ title: item.title, brand: guessBrand(item.title, item.brand), gtin: null, mpn: null }));
+    const owners = new Map([[canonicalUrl(item.url), id]]);
+    const reqs = await buildTursoRequests([item], 'noon', now, owners, {
+      existingProducts: new Set([id]),
+      prodStores: new Map([[id, new Set(['noon'])]]),
+    });
+    expect(bumpsOf(reqs)).toHaveLength(0);
+  });
+
+  it('existing product with a NEW store offer bumps offers + store only', async () => {
+    const id = await productId(matchKey({ title: item.title, brand: guessBrand(item.title, item.brand), gtin: null, mpn: null }));
+    const reqs = await buildTursoRequests([item], 'amazon-eg', now, new Map(), {
+      existingProducts: new Set([id]),
+      prodStores: new Map([[id, new Set(['noon'])]]),
+    });
+    const bumps = Object.fromEntries(bumpsOf(reqs));
+    expect(bumps['products']).toBeUndefined();
+    expect(bumps['offers']).toBe(1);
+    expect(bumps['store:amazon-eg']).toBe(1);
+  });
+
+  it('in-batch duplicate URL counted once', async () => {
+    const reqs = await buildTursoRequests([item, { ...item, price: 44000 }], 'noon', now, new Map(), { existingProducts: new Set(), prodStores: new Map() });
+    const bumps = Object.fromEntries(bumpsOf(reqs));
+    expect(bumps['products']).toBe(1);
+    expect(bumps['offers']).toBe(1);
+    expect(bumps['store:noon']).toBe(1);
+  });
+
+  it('without counter ctx nothing bumps (legacy batches unchanged)', async () => {
+    const reqs = await buildTursoRequests([item], 'noon', now);
+    expect(bumpsOf(reqs)).toHaveLength(0);
+    expect(reqs).toHaveLength(4);
+  });
+});
