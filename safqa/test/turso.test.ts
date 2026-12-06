@@ -97,3 +97,95 @@ describe('buildTursoRequests — duplicate-link prevention (2026-12-05)', () => 
     expect(reqs[0]!.stmt.sql).toContain('INSERT INTO products');
   });
 });
+
+// Drop detection at the source (2026-12-06): the hunter's direct Turso write often
+// lands a new price before Edge saveOffers reads the old one (overflow/concurrency),
+// which killed drops recording at the Turso-only flip. Detection mirrors Edge
+// semantics: product best falls >0.5%, in stock, never on first sighting.
+describe('buildTursoRequests — source-side drop detection (2026-12-06)', () => {
+  const now = '2026-12-06T08:00:00.000Z';
+  const curl = canonicalUrl(item.url);
+  const ctxFor = async (oldPrice: number, best: number, hist: string | null = null) => {
+    const id = await productId(matchKey({ title: item.title, brand: guessBrand(item.title, item.brand), gtin: null, mpn: null }));
+    return {
+      owners: new Map([[curl, id]]),
+      ctx: {
+        curPrice: new Map([[curl, oldPrice]]),
+        curHist: new Map([[curl, hist]]),
+        curUpdatedAt: new Map([[curl, '2026-12-05T08:00:00.000Z']]),
+        prodBest: new Map([[id, best]]),
+      },
+    };
+  };
+  const dropsOf = (reqs: Awaited<ReturnType<typeof buildTursoRequests>>) => reqs.filter((r) => r.stmt.sql.startsWith('INSERT INTO drops'));
+
+  it('real product-best drop records drops + alerts + price_events + products drop fields', async () => {
+    const { owners, ctx } = await ctxFor(45000, 45000);
+    const reqs = await buildTursoRequests([{ ...item, price: 40000 }], 'noon', now, owners, ctx);
+    const drops = dropsOf(reqs);
+    expect(drops).toHaveLength(1);
+    expect(drops[0]!.stmt.args[2]).toEqual({ type: 'integer', value: '45000' }); // old = previous best
+    expect(drops[0]!.stmt.args[3]).toEqual({ type: 'integer', value: '40000' }); // new
+    expect(reqs.some((r) => r.stmt.sql.startsWith('INSERT INTO alerts'))).toBe(true);
+    expect(reqs.some((r) => r.stmt.sql.startsWith('INSERT INTO price_events'))).toBe(true); // 11.1% >= 5%
+    expect(reqs.some((r) => r.stmt.sql.startsWith('UPDATE products SET drop_pct'))).toBe(true);
+  });
+
+  it('first sighting (no stored price) never records a drop', async () => {
+    const reqs = await buildTursoRequests([item], 'noon', now, new Map(), { curPrice: new Map(), curHist: new Map(), curUpdatedAt: new Map(), prodBest: new Map() });
+    expect(dropsOf(reqs)).toHaveLength(0);
+  });
+
+  it('price rise and unchanged price never record', async () => {
+    const { owners, ctx } = await ctxFor(45000, 45000);
+    expect(dropsOf(await buildTursoRequests([{ ...item, price: 46000 }], 'noon', now, owners, ctx))).toHaveLength(0);
+    expect(dropsOf(await buildTursoRequests([item], 'noon', now, owners, ctx))).toHaveLength(0);
+  });
+
+  it('fall <=0.5% of best does not record (Edge threshold parity)', async () => {
+    const { owners, ctx } = await ctxFor(45000, 45000);
+    expect(dropsOf(await buildTursoRequests([{ ...item, price: 44800 }], 'noon', now, owners, ctx))).toHaveLength(0);
+  });
+
+  it('offer falls but product best does not (another store already cheaper) -> no record', async () => {
+    const { owners, ctx } = await ctxFor(45000, 39000);
+    expect(dropsOf(await buildTursoRequests([{ ...item, price: 40000 }], 'noon', now, owners, ctx))).toHaveLength(0);
+  });
+
+  it('out-of-stock fall does not record', async () => {
+    const { owners, ctx } = await ctxFor(45000, 45000);
+    expect(dropsOf(await buildTursoRequests([{ ...item, price: 40000, inStock: false }], 'noon', now, owners, ctx))).toHaveLength(0);
+  });
+
+  it('small drop (<5%) records drops without price_events', async () => {
+    const { owners, ctx } = await ctxFor(45000, 45000);
+    const reqs = await buildTursoRequests([{ ...item, price: 44000 }], 'noon', now, owners, ctx);
+    expect(dropsOf(reqs)).toHaveLength(1);
+    expect(reqs.some((r) => r.stmt.sql.startsWith('INSERT INTO price_events'))).toBe(false);
+  });
+
+  it('hist appends in the price UPDATE (seeded from stored price when hist was NULL)', async () => {
+    const { owners, ctx } = await ctxFor(45000, 45000, null);
+    const reqs = await buildTursoRequests([{ ...item, price: 40000 }], 'noon', now, owners, ctx);
+    const upd = reqs.find((r) => r.stmt.sql.includes('SET price=?'))!;
+    expect(upd.stmt.sql).toContain('hist=?');
+    const hist = JSON.parse((upd.stmt.args[2] as { value: string }).value) as [number, number][];
+    expect(hist).toHaveLength(2);
+    expect(hist[0]![1]).toBe(45000);
+    expect(hist[1]![1]).toBe(40000);
+  });
+
+  it('without ctx the legacy price UPDATE (no hist column) is preserved', async () => {
+    const reqs = await buildTursoRequests([item], 'noon', now);
+    const upd = reqs.find((r) => r.stmt.sql.includes('SET price=?'))!;
+    expect(upd.stmt.sql).not.toContain('hist=?');
+  });
+
+  it('two drops of one product in a batch: second measured against the new running best', async () => {
+    const { owners, ctx } = await ctxFor(45000, 45000);
+    const reqs = await buildTursoRequests([{ ...item, price: 44000 }, { ...item, price: 43000 }], 'noon', now, owners, ctx);
+    const drops = dropsOf(reqs);
+    expect(drops).toHaveLength(2);
+    expect(drops[1]!.stmt.args[2]).toEqual({ type: 'integer', value: '44000' }); // old = running best after first drop
+  });
+});
