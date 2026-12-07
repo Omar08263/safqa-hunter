@@ -20,6 +20,13 @@ describe('hierarchical identity keys', () => {
     const bare = identityKey({ title: 'Generic cable' });
     expect(bare.key).toBe(matchKey({ title: 'Generic cable' }));
   });
+  it('bare-number lines stay apart (Baseus Diamond vs Sapphire, 2026-12-07)', () => {
+    // "13/14" are the phone sizes, not the product line: both protectors keyed to
+    // t:baseus:1-13-14-pro:: and the Diamond offer landed on the Sapphire row.
+    const diamond = 'OS-Baseus Diamond Series HD All-Tempered-Glass Screen Protector for iP 13/13 Pro/14, Clear (Pack of 1, with cleaning kit and EasyStick installation tool)';
+    const sapphire = 'OS-Baseus Sapphire Series HD Tempered-Glass Screen Protector (with Dust Filter) for iP 13/13 Pro/14, (Pack of 1, with cleaning kit and dust-proof installation tool) Clear';
+    expect(matchKey({ title: diamond, brand: 'baseus' })).not.toBe(matchKey({ title: sapphire, brand: 'baseus' }));
+  });
   it('decideSame: strong-id mismatch is different, size conflict vetoes fuzzy', () => {
     expect(decideSame({ title: 'X', gtin: '8806095000000' }, { title: 'X', gtin: '8806095111111' }).same).toBe(false);
     const sizeClash = decideSame({ title: 'Galaxy A55 256GB' }, { title: 'Galaxy A55 128GB' });

@@ -173,7 +173,16 @@ export function matchKey(o: { title: string; brand?: string | null; gtin?: strin
   // Same bare-number weakness with an unknown brand: "3-in-1 Abdominal Muscle Builder" and
   // "Double Sided Adhesive Tape 1 cm 3 Meters" both keyed to t:x:1-3:: (audit 2026-12-05).
   // When every model token is a bare number and no brand distinguishes them, words must.
-  else if (digitToks === 1 || (brand === 'x' && toks.every((w) => /^\d+$/.test(w)))) {
+  // Same weakness with TWO+ bare numbers and no alphanumeric model token (2026-12-07,
+  // Baseus Diamond vs Sapphire): "13/14" are the phone sizes, not the product line, so
+  // "Diamond" and "Sapphire" screen protectors for iP 13/14 keyed identically
+  // (t:baseus:1-13-14-pro::) and the hunter attached the Diamond offer to the Sapphire
+  // row. A bare number only identifies the product when joined to letters ("a55",
+  // "ce285a", "ps5"); without any such token, distinguishing content words must join
+  // the key whatever the digit count. Impact measured 2026-12-07 on the live catalog
+  // (60,268 products): 1,172 keys change (5.0% of reproducible t: keys), 0 new
+  // collisions, 0 digit tokens lost to the cap.
+  else if (digitToks === 1 || (brand === 'x' && toks.every((w) => /^\d+$/.test(w))) || (digitToks >= 2 && !toks.some((w) => /[a-z]\d|\d[a-z]/.test(w)))) {
     // Longest-word picks alone chose generic words (bluetooth/portable) and merged different
     // model lines sharing a bare number (JBL Go 4 == Boombox 4, audit 2026-12-05). The word
     // right before the number is usually the model line ("Go 4", "Boombox 4") — always include
@@ -181,7 +190,10 @@ export function matchKey(o: { title: string; brand?: string | null; gtin?: strin
     const di = all.findIndex((w) => /\d/.test(w));
     const before = di > 0 ? all[di - 1] : undefined;
     const extra = all.filter((w) => !toks.includes(w)).sort((a, b) => b.length - a.length || a.localeCompare(b)).slice(0, 2);
-    toks = [...new Set([...toks, ...(before && !toks.includes(before) ? [before] : []), ...extra])].slice(0, 7);
+    // Cap 9, not 7: a 6-token key plus "before" already fills 7, so the two
+    // distinguishing words separating "Sapphire Privacy" from "Diamond Max" were
+    // sliced away and the pair still collided (measured 2026-12-07).
+    toks = [...new Set([...toks, ...(before && !toks.includes(before) ? [before] : []), ...extra])].slice(0, 9);
   }
   // Arabic-only titles leave almost no Latin tokens ("…30 قرص" -> just "30"), so unrelated
   // products collided on the bare number (six different Chefaa medicines merged, 2026-12-02).
