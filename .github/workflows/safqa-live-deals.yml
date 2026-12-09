@@ -1,0 +1,69 @@
+# ⚡ Live deal lane (2026-12-09, Omar t242u): every 10 min, read ONLY what changed (Shopify sitemap lastmod deltas /
+# products.json window, WooCommerce Store API orderby=modified, JSON-LD sitemap lastmod for an opt-in list), compare
+# with our own price history, send changed items to the Worker (authoritative history → it publishes real drops to
+# the live feed) and push the hunter's own evidence to /api/v5/hunter/live-deals. Deals then reach every open
+# browser over a WebSocket within seconds.
+# Polite by construction: SafqaBot UA, robots.txt, ≥2.5 s per host, conditional GET, per-store intervals
+# (Woo 10 min, Shopify 20 min, sitemaps 60 min), per-store item cap, 7-minute run cap. Free: public repo minutes.
+# Own state cache (safqa-live-*); the full hunt's state is restored READ-ONLY to seed price history — never saved.
+name: safqa-live-deals
+on:
+  schedule:
+    - cron: '3-59/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry: { description: 'dry run (no writes / pushes)', type: boolean, default: false }
+      force: { description: 'ignore per-store intervals', type: boolean, default: false }
+      stores: { description: 'comma list of store ids (empty = all live stores)', type: string, default: '' }
+concurrency: { group: safqa-live-deals, cancel-in-progress: false }
+permissions: { contents: read }
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    defaults: { run: { working-directory: safqa } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, package-manager-cache: false }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: 'safqa-live-npm-${{ hashFiles(''safqa/package-lock.json'') }}'
+          restore-keys: 'safqa-live-npm-'
+      - run: npm ci --no-audit --no-fund
+      - name: restore full-hunt state (read-only seed)
+        uses: actions/cache/restore@v4
+        with: { path: safqa/state, key: 'safqa-state-none', restore-keys: 'safqa-state-' }
+      - name: restore live state
+        uses: actions/cache/restore@v4
+        with: { path: safqa/state/live-state.json, key: 'safqa-live-${{ github.run_id }}', restore-keys: 'safqa-live-' }
+      - name: live lane
+        env:
+          SAFQA_HUNTER_TOKEN: ${{ secrets.SAFQA_HUNTER_TOKEN }}
+          SAFQA_SHARD_TOKEN: ${{ secrets.SAFQA_SHARD_TOKEN }}
+          TURSO_DB_TOKEN: ${{ secrets.TURSO_DB_TOKEN }}
+          TURSO_DB_URL: ${{ vars.TURSO_DB_URL }}
+          DRY: ${{ inputs.dry }}
+          FORCE: ${{ inputs.force }}
+          STORES: ${{ inputs.stores }}
+        run: |
+          set -o pipefail
+          mkdir -p out
+          ARGS="--minutes 7 --per-store 30"
+          [ "$DRY" = "true" ] && ARGS="$ARGS --dry"
+          [ "$FORCE" = "true" ] && ARGS="$ARGS --force"
+          [ -n "$STORES" ] && ARGS="$ARGS --stores $STORES"
+          npx tsx src/cli.ts live $ARGS 2>&1 | grep -v '^{"level"' | tee out/live.log
+      - uses: actions/cache/save@v4
+        if: always()
+        with: { path: safqa/state/live-state.json, key: 'safqa-live-${{ github.run_id }}' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 'live-deals-${{ github.run_id }}'
+          path: |
+            safqa/out/live.json
+            safqa/out/live.log
+          retention-days: 3
+          if-no-files-found: ignore

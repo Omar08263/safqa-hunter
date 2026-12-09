@@ -12,6 +12,7 @@ import { hunt } from './hunt.ts';
 import { loadRobots } from './robots.ts';
 import { getBudget } from './sink.ts';
 import { hotLane } from './hot.ts';
+import { liveLane } from './live.ts';
 import { fakeEmbedder, runMatch } from './match/run-match.ts';
 import { loadEmbedder, type ModelId } from './match/embed.ts';
 
@@ -63,6 +64,11 @@ if (cmd === 'hunt') {
   if (!args.includes('--dry') && !TOKEN) { console.error('SAFQA_HUNTER_TOKEN is not set: refusing a real hot lane. Set the secret, or run with --dry.'); process.exit(2); }
   const t = await hotLane({ minutes: Number(opt('minutes')) || 4, perStore: Number(opt('per-store')) || 20, dry: args.includes('--dry'), stores: opt('stores')?.split(',').filter(Boolean) });
   console.log(JSON.stringify({ hot: t }));
+} else if (cmd === 'live') {
+  // ⚡ live deal lane (src/live.ts): changed products only → edge → instant live feed.
+  if (!args.includes('--dry') && !TOKEN) { console.error('SAFQA_HUNTER_TOKEN is not set: refusing a real live lane. Set the secret, or run with --dry.'); process.exit(2); }
+  const t = await liveLane({ dry: args.includes('--dry'), force: args.includes('--force'), stores: opt('stores')?.split(',').filter(Boolean), perStore: Number(opt('per-store')) || undefined, minutes: Number(opt('minutes')) || undefined });
+  console.log(JSON.stringify({ live: t.totals, push: t.push, stores: t.stores.map((r) => `${r.store}:${r.status}:${r.discovered}/${r.fetched}→${r.changed}Δ ${r.deals}⚡${r.note ? ` (${r.note})` : ''}`) }));
 } else if (cmd === 'probe' && args[1]) await probe(args[1]);
 else if (cmd === 'budget') console.log(JSON.stringify({ main: await getBudget(), shard: await getBudget(SHARD_API) }, null, 2));
 else if (cmd === 'match') {
@@ -76,4 +82,4 @@ else if (cmd === 'match') {
   const r = await runMatch({ dir, embed, rerank, vecPath: `${dir}/vecindex.db` });
   console.log(JSON.stringify({ products: r.products, keptPairs: r.pairs.length, clusters: r.clusters.length, vecIndexed: r.vecIndexed, stats: r.stats }));
 }
-else console.log('usage: hunt [--stores a,b] [--kinds shopify,woocommerce] [--max N] [--dry] | probe <url> | budget | match [--model id] [--embedder fake] [--rerank bgem3|fake] [--in out]');
+else console.log('usage: live [--stores a,b] [--per-store N] [--minutes N] [--force] [--dry] | hunt [--stores a,b] [--kinds shopify,woocommerce] [--max N] [--dry] | probe <url> | budget | match [--model id] [--embedder fake] [--rerank bgem3|fake] [--in out]');

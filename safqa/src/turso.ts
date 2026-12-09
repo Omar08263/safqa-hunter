@@ -4,6 +4,7 @@
 // Best-effort only: a Turso failure never fails a hunt; D1 remains the read source until cutover.
 import { TURSO_DB_TOKEN, TURSO_DB_URL } from './config.ts';
 import type { Item } from './extract/jsonld.ts';
+import { flushLivePush, livePushPending, noteLivePush } from './live-push.ts';
 import { canonicalUrl, categorize, condition, guessBrand, matchKey, productId } from './safqa-core.ts';
 
 export interface TursoReq { type: 'execute'; stmt: { sql: string; args: { type: string; value?: unknown }[] } }
@@ -196,6 +197,7 @@ export async function buildTursoRequests(items: Item[], store: string, now: stri
           args: [pct, now, it.price, it.price, id].map(arg),
         },
       });
+      if (pct >= 5) noteLivePush({ id, url: curl, title: it.title, image: it.image, price: it.price, prev: refBest, inStock: true, at: now }); // ⚡ live feed (src/live-push.ts)
       prodBest.set(id, it.price);
     } else if (inStock === 1 && (refBest === undefined || it.price < refBest)) {
       prodBest.set(id, it.price); // keep the running best truthful for later items in this batch
@@ -360,6 +362,8 @@ export async function tursoUpsert(items: Item[], store: string): Promise<{ sent:
     const j = (await r.json()) as { results?: { type: string; error?: { message?: string } }[] };
     const bad = (j.results ?? []).find((x) => x.type === 'error');
     if (bad) return { sent: 0, error: bad.error?.message ?? 'turso error' };
+    // ⚡ Drops this write recorded → live feed (best-effort, only when there are any).
+    if (livePushPending()) await flushLivePush().catch(() => undefined);
     // Items actually mirrored (a remapped item emits 3 statements, not 4 — count items, not reqs/4).
     return { sent: items.filter((it) => it.price && it.title).length };
   } catch (e) {
