@@ -17,7 +17,7 @@
 // Budgets: per-store item cap, per-run time cap, edge write budget checked first (sink skipped when tight).
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { isShardStore, MIN_ROOM, REFUSAL_STATUSES, SHARD_API, THROTTLE_STATUSES } from './config.ts';
+import { isShardStore, REFUSAL_STATUSES, SHARD_API, THROTTLE_STATUSES } from './config.ts';
 import { streamSitemap } from './adapters/sitemap.ts';
 import { extract, type Item } from './extract/jsonld.ts';
 import { looksLikeChallenge, parseRetryAfter, politeFetch } from './http.ts';
@@ -248,9 +248,11 @@ export async function liveLane(o: { dry: boolean; stores?: string[]; perStore?: 
   let writeMain = !o.dry, writeShard = !o.dry;
   if (!o.dry) {
     const [mb, sb] = await Promise.all([getBudget(), getBudget(SHARD_API)]);
-    const room = (b: Awaited<ReturnType<typeof getBudget>>) => (b ? b.bgCap - b.used : 0);
-    writeMain = Boolean(mb && !mb.exhausted && room(mb) >= Math.min(MIN_ROOM, 2000));
-    writeShard = Boolean(sb && !sb.exhausted && room(sb) >= Math.min(MIN_ROOM, 2000));
+    // Changed prices are the highest-priority writes there are (Omar's order: drops first). Past the background cap
+    // the Worker parks them in its overflow queue (replayed through saveOffers → live feed later), so only a hard
+    // "exhausted" or an unreachable budget endpoint stops writes here; the live push itself never needs the budget.
+    writeMain = Boolean(mb && !mb.exhausted);
+    writeShard = Boolean(sb && !sb.exhausted);
   }
   const now = Date.now();
   const runs: LiveStoreRun[] = await Promise.all(targets.map(async (s): Promise<LiveStoreRun> => {
